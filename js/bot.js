@@ -34,6 +34,8 @@ TT.BotAI = class BotAI {
     this.think = Math.random() * 0.2;
   }
 
+  get d() { return this.g.diff || TT.CONFIG.DIFFICULTY.hard; }
+
   onWall() {
     this.wps = [];
     this.state = this.b.trail.length ? 'return' : 'home';
@@ -41,21 +43,20 @@ TT.BotAI = class BotAI {
 
   center(i) { const n = this.g.n; return { x: (i % n) + 0.5, y: Math.floor(i / n) + 0.5 }; }
 
-  /** 0 at match start -> 1 later on. */
+  /** 0 at match start -> 1 after ~8 minutes, scaled by difficulty. */
   ramp() {
-    const d = this.g.duration === Infinity ? 480 : this.g.duration * 0.6;
-    return Math.min(1, this.g.time / d);
+    return Math.min(1, this.g.time / 480) * this.d.ramp;
   }
 
   update(dt) {
     const b = this.b, g = this.g, grid = g.grid;
-    const r = this.ramp();
+    const r = this.ramp(), D = this.d;
     const greed = this.greed * (1 + 0.4 * r);
-    const aggr = Math.min(1, this.aggr + 0.2 * r);
+    const aggr = Math.min(1, this.aggr * D.aggr + 0.2 * r);
     this.think -= dt;
 
     if (this.think <= 0) {
-      this.think = 0.1 + Math.random() * 0.1;
+      this.think = TT.util.rand(D.think[0], D.think[1]);
       const enemies = g.players.filter(q => q !== b && q.alive);
 
       // Danger: how close is any enemy head to my head or my trail?
@@ -70,13 +71,13 @@ TT.BotAI = class BotAI {
           }
         }
         const nerve = this.type === 'hunter' ? 0.09 : 0.12;
-        if (b.trail.length > greed * 3 || danger < 2.5 + b.trail.length * nerve) this.state = 'return';
+        if (b.trail.length > greed * 3 || danger < (2.5 + b.trail.length * nerve) * D.caution) this.state = 'return';
       }
 
       // Opportunity: an enemy trail tile within reach? (score = distance, lower is better)
       this.prey = -1;
       if (Math.random() < aggr && b.trail.length < greed * 2.2) {
-        let best = this.range * (1 + 0.3 * r);
+        let best = this.range * D.range * (1 + 0.3 * r);
         for (const q of enemies) {
           if (q.trail.length < 2) continue;
           const bias = q.isHuman ? this.humanBias : 1;
@@ -163,7 +164,7 @@ TT.BotAI = class BotAI {
     const b = this.b, n = this.g.n, m = 1.5, R = TT.util.rand;
     const cl = p => ({ x: TT.util.clamp(p.x, m, n - m), y: TT.util.clamp(p.y, m, n - m) });
     let a, L1;
-    const raid = Math.random() < this.raid ? this.findEnemyLand(greed * 2) : null;
+    const raid = Math.random() < this.raid * this.d.raid ? this.findEnemyLand(greed * 2) : null;
     if (raid) {
       a = Math.atan2(raid.y - b.y, raid.x - b.x) + R(-0.25, 0.25);
       L1 = Math.min(raid.d + R(2, 5), greed * 1.8);

@@ -3,13 +3,20 @@ var TT = globalThis.TT = globalThis.TT || {};
 TT.CONFIG = {
   GRID: 90,               // map is GRID x GRID tiles
   PLAYER_SPEED: 7.2,      // tiles per second
-  BOT_SPEED: 6.8,
-  BOT_COUNT: 10,
+  BOT_COUNT: 10,          // (hard; see DIFFICULTY)
   START_RADIUS2: 7,       // starting land = tiles within sqrt(7) of spawn point (~25 tiles)
   RESPAWN_DELAY: 2,       // seconds before a knocked-out bot comes back
   HUMAN_RESPAWN: 3,       // seconds before you come back after a knock-out
-  MATCH_MINUTES: [10, 12],
-  DEFAULT_MINUTES: 12,
+  // Bot difficulty presets. "hard" = the original v2 bots.
+  //   speed: tiles/s, think: decision interval range (s), aggr/range/raid: multipliers
+  //   for trail hunting and land raids, ramp: how much bots toughen up over time,
+  //   caution: how early they run home when someone threatens their trail.
+  DIFFICULTY: {
+    easy:   { label: 'Easy',   botCount: 7,  speed: 5.6, think: [0.35, 0.55], aggr: 0.3,  range: 0.55, raid: 0.3,  ramp: 0,   caution: 0.45 },
+    medium: { label: 'Medium', botCount: 9,  speed: 6.3, think: [0.18, 0.32], aggr: 0.65, range: 0.8,  raid: 0.65, ramp: 0.5, caution: 0.75 },
+    hard:   { label: 'Hard',   botCount: 10, speed: 6.8, think: [0.1, 0.2],   aggr: 1,    range: 1,    raid: 1,    ramp: 1,   caution: 1 },
+  },
+  MULTIPLAYER_DIFFICULTY: 'medium',
   HEAD_HOME_TRAIL: 34,    // trail length that triggers the "Head home!" warning
   MILESTONES: [5, 10, 15, 20, 30, 40, 50, 60, 75, 90, 100],
   KO_COINS: 25,
