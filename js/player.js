@@ -21,6 +21,11 @@ TT.Player = class Player {
     this.anim = Math.random() * 10;
     this.flash = 0;
     this.ai = null;
+    // per-player match stats (used for every human, host or remote)
+    this.kos = 0; this.deaths = 0; this.peak = 0; this.coins = 0; this.milestoneIdx = 0;
+    this.wantDir = null;   // steering request from keyboard/touch or from the network
+    this.gone = false;     // left a multiplayer match
+    this.result = null;
   }
 
   setDir(x, y) {

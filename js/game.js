@@ -6,7 +6,12 @@ var TT = globalThis.TT = globalThis.TT || {};
  * A match always lasts the full timer: knocked-out players respawn.
  */
 TT.Game = class Game {
-  constructor({ humanColor = TT.CONFIG.SKINS[0].color, profile = { name: 'You', gender: 'boy' }, minutes = TT.CONFIG.DEFAULT_MINUTES, attract = false } = {}) {
+  /**
+   * humans: [{ profile: {name, gender}, color }] - first one is the local player.
+   * (Single-player can still pass humanColor + profile.)
+   */
+  constructor({ humanColor = TT.CONFIG.SKINS[0].color, profile = { name: 'You', gender: 'boy' }, humans = null,
+    botCount = TT.CONFIG.BOT_COUNT, minutes = TT.CONFIG.DEFAULT_MINUTES, attract = false } = {}) {
     const C = TT.CONFIG;
     this.n = C.GRID;
     this.grid = new TT.Grid(this.n);
@@ -15,30 +20,26 @@ TT.Game = class Game {
     this.events = [];
     this.time = 0;
     this.duration = attract ? Infinity : minutes * 60;
-    this.kos = 0;
-    this.deaths = 0;
-    this.peak = 0;
-    this.coinsEarned = 0;
-    this.milestoneIdx = 0;
     this.warned = {};
     this.over = false;
     this.result = null;
     this.attract = attract;
 
-    let id = 0;
+    if (!humans) humans = attract ? [] : [{ profile, color: humanColor }];
     this.human = null;
-    if (!attract) {
-      this.human = new TT.Player(id++, profile.name || 'You', humanColor, true);
-      this.human.look = TT.looks.human(profile.gender);
-      this.players.push(this.human);
+    for (const h of humans) {
+      const p = this.makeHuman(h.profile, h.color);
+      if (!this.human) this.human = p;
     }
-    const colors = TT.util.shuffle(C.PALETTE.filter(c => c !== humanColor));
+    const taken = new Set(this.players.map(p => p.color));
+    const colors = TT.util.shuffle(C.PALETTE.filter(c => !taken.has(c)));
+    let id = this.players.length;
     const boys = TT.util.shuffle(C.BOY_NAMES.slice()), girls = TT.util.shuffle(C.GIRL_NAMES.slice());
     const types = ['hunter', 'raider', 'builder', 'balanced', 'hunter', 'raider', 'balanced', 'hunter', 'builder', 'raider'];
-    for (let k = 0; k < C.BOT_COUNT; k++) {
+    for (let k = 0; k < botCount; k++) {
       const gender = k % 2 ? 'girl' : 'boy';
       const name = (gender === 'girl' ? girls : boys).pop() || 'Bot' + k;
-      const b = new TT.Player(id++, name, colors[k % colors.length], false);
+      const b = new TT.Player(id++, name, colors.length ? colors[k % colors.length] : C.PALETTE[k % C.PALETTE.length], false);
       b.look = TT.looks.bot(gender, b.color);
       b.ai = new TT.BotAI(b, this, types[k % types.length]);
       this.players.push(b);
@@ -48,6 +49,44 @@ TT.Game = class Game {
       if (s) this.spawn(p, s.x, s.y);
     }
   }
+
+  /** Create a human player with a colour nobody else is using. */
+  makeHuman(profile, color) {
+    const C = TT.CONFIG;
+    const used = new Set(this.players.filter(p => !p.gone).map(p => p.color));
+    if (!color || used.has(color)) color = C.PALETTE.find(c => !used.has(c)) || C.PALETTE[this.players.length % C.PALETTE.length];
+    const p = new TT.Player(this.players.length, (profile && profile.name) || 'Player', color, true);
+    p.look = TT.looks.human(profile && profile.gender);
+    this.players.push(p);
+    return p;
+  }
+
+  /** Multiplayer: someone joined in the middle of a match. */
+  addHuman(profile, color) {
+    if (this.players.length >= 30) return null;
+    const p = this.makeHuman(profile, color);
+    const s = this.findSpawnSpot();
+    if (s) this.spawn(p, s.x, s.y); else p.respawnTimer = 0;
+    this.emit({ type: 'join', who: p });
+    return p;
+  }
+
+  /** Multiplayer: someone left. Their land becomes free. */
+  removePlayer(p) {
+    if (!p || p.gone) return;
+    p.gone = true;
+    if (p.alive) {
+      this.clearTrail(p);
+      const own = this.grid.owner;
+      for (let i = 0; i < own.length; i++) if (own[i] === p.id) this.grid.setOwner(i, -1);
+      p.alive = false;
+    }
+    this.emit({ type: 'leave', who: p });
+  }
+
+  get kos() { return this.human ? this.human.kos : 0; }
+  get deaths() { return this.human ? this.human.deaths : 0; }
+  get peak() { return this.human ? this.human.peak : 0; }
 
   emit(ev) { this.events.push(ev); }
   drainEvents() { const e = this.events; this.events = []; return e; }
@@ -113,6 +152,7 @@ TT.Game = class Game {
       if (left <= 10 && !this.warned[10]) { this.warned[10] = 1; this.emit({ type: 'timeleft', secs: 10 }); }
     }
     for (const p of this.players) {
+      if (p.gone) continue;
       if (!p.alive) {
         p.respawnTimer -= dt;
         if (p.respawnTimer <= 0 && !this.over) {
@@ -123,8 +163,7 @@ TT.Game = class Game {
       }
       if (p.isHuman) {
         if (this.over) continue; // freeze the player when the whistle blows
-        const d = TT.input && TT.input.getDir();
-        if (d) p.setDir(d.x, d.y);
+        if (p.wantDir) p.setDir(p.wantDir.x, p.wantDir.y);
       } else {
         p.ai.update(dt);
       }
@@ -134,16 +173,18 @@ TT.Game = class Game {
     }
     this.fx.update(dt);
 
-    const h = this.human;
-    if (h && h.alive && !this.over) {
-      const pct = this.pct(h);
-      if (pct > this.peak) this.peak = pct;
+    if (!this.over) {
       const M = TT.CONFIG.MILESTONES;
-      while (this.milestoneIdx < M.length && pct >= M[this.milestoneIdx]) {
-        const m = M[this.milestoneIdx++];
-        const coins = m * 2;
-        this.coinsEarned += coins;
-        this.emit({ type: 'milestone', pct: m, coins });
+      for (const h of this.players) {
+        if (!h.isHuman || !h.alive) continue;
+        const pct = this.pct(h);
+        if (pct > h.peak) h.peak = pct;
+        while (h.milestoneIdx < M.length && pct >= M[h.milestoneIdx]) {
+          const m = M[h.milestoneIdx++];
+          const coins = m * 2;
+          h.coins += coins;
+          this.emit({ type: 'milestone', who: h, pct: m, coins });
+        }
       }
     }
   }
@@ -261,14 +302,14 @@ TT.Game = class Game {
     p.alive = false;
     this.fx.burst(p.x, p.y, p.color, 40, 7);
     if (p.isHuman) {
-      this.deaths++;
+      p.deaths++;
       p.respawnTimer = TT.CONFIG.HUMAN_RESPAWN;
     } else {
       p.respawnTimer = TT.CONFIG.RESPAWN_DELAY;
     }
-    if (by && by === this.human && p !== this.human) {
-      this.kos++;
-      this.coinsEarned += TT.CONFIG.KO_COINS;
+    if (by && by.isHuman && by !== p) {
+      by.kos++;
+      by.coins += TT.CONFIG.KO_COINS;
     }
     if (by && by.ai) by.ai.kos = (by.ai.kos || 0) + 1;
     this.emit({ type: 'ko', who: p, by });
@@ -276,25 +317,29 @@ TT.Game = class Game {
 
   standings() {
     return this.players
+      .filter(p => !p.gone)
       .map(p => ({ id: p.id, name: p.name, color: p.color, isHuman: p.isHuman, pct: p.alive ? this.pct(p) : 0 }))
       .sort((a, b) => b.pct - a.pct);
+  }
+
+  resultFor(p, st = this.standings()) {
+    const rank = st.findIndex(s => s.id === p.id) + 1;
+    const rankCoins = TT.CONFIG.RANK_COINS[rank - 1] || 0;
+    return {
+      rank, total: st.length, rankCoins,
+      finalPct: p.alive ? this.pct(p) : 0,
+      peak: p.peak, time: this.time, kos: p.kos, deaths: p.deaths,
+      coins: p.coins + rankCoins, standings: st,
+    };
   }
 
   finish() {
     if (this.over) return;
     this.over = true;
-    for (const p of this.players) if (p.alive) this.clearTrail(p);
     const st = this.standings();
-    const h = this.human;
-    const rank = h ? st.findIndex(s => s.isHuman) + 1 : 0;
-    const rankCoins = TT.CONFIG.RANK_COINS[rank - 1] || 0;
-    this.coinsEarned += rankCoins;
-    this.result = {
-      rank, total: st.length, rankCoins,
-      finalPct: h && h.alive ? this.pct(h) : 0,
-      peak: this.peak, time: this.time, kos: this.kos, deaths: this.deaths,
-      coins: this.coinsEarned, standings: st,
-    };
-    this.emit({ type: 'over', rank });
+    for (const p of this.players) if (p.isHuman && !p.gone) p.result = this.resultFor(p, st);
+    for (const p of this.players) if (p.alive) this.clearTrail(p);
+    this.result = this.human ? this.human.result : null;
+    this.emit({ type: 'over', rank: this.result ? this.result.rank : 0 });
   }
 };
