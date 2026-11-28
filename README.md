@@ -24,8 +24,8 @@ In Chrome or Edge you can then use **⋮ → Install Tile Takeover** to get it a
 | Action | Mouse / touch | Keyboard |
 |---|---|---|
 | Steer | Press & drag anywhere (floating joystick) | WASD / arrow keys |
-| Pause | ❚❚ button | Esc or P |
-| Start / restart | PLAY button | Enter / Space |
+| Pause / resume | ❚❚ button | **Space** (or Esc / P) |
+| Start a solo match | PLAY SOLO button | Enter / Space on the menu |
 
 ## Two ways to play
 
@@ -55,8 +55,8 @@ In Chrome or Edge you can then use **⋮ → Install Tile Takeover** to get it a
 - **Pixel-art avatars** for boys and girls, based on the reference characters, with a 4-frame run cycle,
   a back view and mirroring.
 - **Name + character picker** on the first visit. Change it any time with ✏️ edit on the menu.
-- **Timed matches (10 or 12 min):** a knock-out never ends your game. You respawn in 3 s with fresh land.
-  Whoever owns the most land when the timer hits 0:00 wins, and the top 4 get bonus coins.
+- **Knock-outs don't end your game:** you respawn in 3 s with fresh land. (v4 replaced the timer with a
+  first-to-100 % rule.)
 
 ## Rules
 
@@ -66,8 +66,11 @@ In Chrome or Edge you can then use **⋮ → Install Tile Takeover** to get it a
 - Running through **someone else's trail** sends them back to base. Enclosing them in your loop does the same.
 - Take **all** of a player's land and they're knocked out (KO).
 - Reach milestones (5, 10, 20 … 100 % of the map) for coins, and spend the coins on new colours.
-- The match lasts 10 or 12 minutes (pick on the menu). When you're knocked out you respawn.
-- Most land when the timer ends wins.
+- **No timer.** The first player to own **100 %** of the map wins.
+- When you're knocked out you respawn after 3 s, but only on free land, never on someone else's.
+- When your trail gets cut you go back to the **nearest** tile of your own land.
+- **Bot difficulty** for solo: Easy (7 slow, careless bots), Medium (9 bots) or Hard (10 fast hunters).
+  Multiplayer always uses **Medium** bots.
 
 ## Project layout
 

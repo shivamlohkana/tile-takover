@@ -1,6 +1,6 @@
 {
   "name": "tile-takeover",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "description": "Original territory-capture browser game. No build step: open index.html.",
   "scripts": {

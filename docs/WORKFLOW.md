@@ -60,3 +60,12 @@ using your laptop's own CPU/RAM. The whole map is ~5 KB of typed arrays.
 | 15 | Networking: PeerJS rooms with 5-letter codes, host-authoritative sync (20 Hz, only changed tiles), RLE map snapshot, chunking for >16 KB messages, heartbeat for dropped players, client prediction |
 | 16 | Screens: Solo / Multiplayer menu, create/join, lobby with players + bots, multiplayer pause & results, `?room=CODE` links |
 | 17 | 3-browser end-to-end test (create, wrong code, join, steer, sync check, mid-match join, leave, results, rematch, host leaving) |
+
+## 6. v4: difficulty, no timer, fairer send-home, Space to pause
+
+| Step | Change |
+|---|---|
+| 18 | Easy / Medium / Hard bot presets (speed, reaction time, hunting, raids, caution, bot count). Hard = old bots. Multiplayer uses Medium. Measured: bots cut a wandering player 7 / 16 / 60 times in 2 minutes |
+| 19 | Timer removed. The match ends when one player owns 100 % of the map. Respawns only on free land so 100 % is reachable. Elapsed clock in the HUD, winner screen |
+| 20 | Cut / trapped / self-cross sends you to your nearest own tile instead of the original spawn |
+| 21 | Space pauses and resumes |

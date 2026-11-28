@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION whenever game files change.
-const VERSION = 'tile-takeover-v3';
+const VERSION = 'tile-takeover-v4';
 const FILES = [
   './', './index.html', './css/style.css', './manifest.webmanifest', './icons/icon.svg',
   './js/util.js', './js/config.js', './js/grid.js', './js/player.js', './js/effects.js', './js/bot.js',

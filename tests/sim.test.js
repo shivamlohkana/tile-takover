@@ -36,21 +36,63 @@ for (const attract of [true, false]) {
   console.log('   ', table);
   assert.ok(captures > 20, 'bots should capture land');
 }
-// Match timer: getting knocked out must NOT end the match - you respawn.
+// Sent home -> nearest own tile, not the far-away spawn point.
 {
-  const game = new TT.Game({ minutes: 0.5 }); // 30 s match for the test
+  const game = new TT.Game({});
+  const h = game.human, g = game.grid, n = game.n;
+  game.update = () => {};
+  for (let i = 0; i < g.size; i++) if (g.owner[i] === h.id) g.setOwner(i, -1);
+  for (let y = 5; y < 8; y++) for (let x = 5; x < 8; x++) g.setOwner(g.idx(x, y), h.id);    // far block
+  for (let y = 60; y < 63; y++) for (let x = 60; x < 63; x++) g.setOwner(g.idx(x, y), h.id); // near block
+  h.home = { x: 6, y: 6 };
+  h.place(58, 58);
+  game.sendHome(h, 'cut', game.players[1]);
+  assert.ok(h.tx >= 60 && h.tx <= 62 && h.ty >= 60 && h.ty <= 62, 'went to nearest block, got ' + h.tx + ',' + h.ty);
+  console.log('sent home -> nearest own block', h.tx + ',' + h.ty, '(spawn was 6,6)');
+}
+
+// No timer: KO -> respawn, match only ends when someone owns 100%.
+{
+  const game = new TT.Game({ difficulty: 'hard' });
   const h = game.human;
   for (let f = 0; f < 60 * 5; f++) game.update(1 / 60);
   game.eliminate(h, null);
   assert.ok(!game.over, 'KO must not end the match');
   for (let f = 0; f < 60 * 4; f++) game.update(1 / 60);
-  assert.ok(h.alive, 'human respawns after a KO');
-  assert.strictEqual(game.deaths, 1);
-  for (let f = 0; f < 60 * 20; f++) game.update(1 / 60);
-  assert.ok(!game.over, 'match still running before the timer ends');
-  for (let f = 0; f < 60 * 3; f++) game.update(1 / 60);
-  assert.ok(game.over, 'match ends when the timer runs out');
-  assert.ok(game.result.rank >= 1 && game.result.rank <= game.players.length);
-  console.log('match timer: KO -> respawn, ends at', game.time.toFixed(1) + 's, rank', game.result.rank);
+  assert.ok(h.alive, 'human respawns on free land after a KO');
+  assert.strictEqual(h.deaths, 1);
+  for (let f = 0; f < 60 * 60 * 15; f += 60) game.update(1);   // 15 "minutes" of coarse steps
+  assert.ok(game.over === false || game.winner, 'no time limit');
+  // hand the whole map to the human -> victory
+  for (const p of game.players) if (p !== h) game.eliminate(p, null);
+  if (!h.alive) game.spawn(h, 10, 10);
+  for (let i = 0; i < game.grid.size; i++) game.grid.setOwner(i, h.id);
+  game.update(1 / 60);
+  assert.ok(game.over && game.winner === h, 'owning 100% ends the match');
+  assert.strictEqual(h.result.rank, 1);
+  console.log('no timer: KO -> respawn; 100% -> win, rank', h.result.rank);
+}
+
+// Difficulty presets
+{
+  const e = new TT.Game({ difficulty: 'easy' }), m = new TT.Game({ difficulty: 'medium' }), hd = new TT.Game({ difficulty: 'hard' });
+  assert.ok(e.diff.speed < m.diff.speed && m.diff.speed < hd.diff.speed, 'speeds increase with difficulty');
+  assert.strictEqual(e.players.length - 1, 7); assert.strictEqual(m.players.length - 1, 9); assert.strictEqual(hd.players.length - 1, 10);
+  // Bots hunting a human trail: count how often a stand-still human trail gets cut per difficulty.
+  const cuts = {};
+  for (const d of ['easy', 'medium', 'hard']) {
+    let total = 0;
+    for (let run = 0; run < 3; run++) {
+      const g = new TT.Game({ difficulty: d });
+      const h = g.human;
+      for (let f = 0; f < 60 * 40; f++) {
+        if (h.alive && f % 120 === 0) { const a = Math.random() * 6.28; h.setDir(Math.cos(a), Math.sin(a)); }
+        g.update(1 / 60);
+        for (const ev of g.drainEvents()) if (ev.type === 'home' && ev.who === h && ev.by) total++;
+      }
+    }
+    cuts[d] = total;
+  }
+  console.log('times bots cut the human in 2 min (easy/medium/hard):', cuts.easy, cuts.medium, cuts.hard);
 }
 console.log('sim tests passed');

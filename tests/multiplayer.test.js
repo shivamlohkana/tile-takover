@@ -92,11 +92,15 @@ async function player(browser, name, gender, url) {
   check(t1 > t0 + 0.4, 'match keeps running while host has the pause menu open');
   await A.click('#resumeBtn');
 
-  // End of match -> results on every screen
-  await A.evaluate(() => { TT.app.game.time = TT.app.game.duration - 0.3; });
+  // Host owns the whole map -> match over, results on every screen
+  await A.evaluate((() => { const g = TT.app.game, h = g.human;
+      for (const p of g.players) if (p !== h && p.alive) g.eliminate(p, null);
+      for (let i = 0; i < g.grid.size; i++) g.grid.setOwner(i, h.id); }));
   await C.waitForSelector('#over:not(.hidden)', { timeout: 10000 });
   await A.waitForSelector('#over:not(.hidden)', { timeout: 10000 });
   check(await C.isVisible('#overWait'), 'friend sees results + "waiting for host"');
+  check(/Host wins/i.test(await C.textContent('#overTitle')), 'friend sees who conquered the map');
+  check(await A.evaluate(() => TT.app.game.difficulty === 'medium'), 'multiplayer bots use Medium');
   await C.screenshot({ path: path.join(out, 'mp-results-friend.png') });
   // Host starts the next match; friend follows automatically
   await A.click('#againBtn');

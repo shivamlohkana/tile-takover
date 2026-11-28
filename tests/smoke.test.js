@@ -49,8 +49,11 @@ fs.mkdirSync(out, { recursive: true });
     await page.screenshot({ path: path.join(out, `${vp.name}-ko.png`) });
     await page.waitForTimeout(3000);
     if (!(await page.evaluate(() => TT.app.game.human.alive && !TT.app.game.over))) errors.push(vp.name + ': did not respawn');
-    // Fast-forward the clock to the end of the match.
-    await page.evaluate(() => { TT.app.game.time = TT.app.game.duration - 0.2; });
+    // Win the match.
+    // No timer any more: the match ends when someone owns the whole map.
+    await page.evaluate((() => { const g = TT.app.game, h = g.human;
+      for (const p of g.players) if (p !== h && p.alive) g.eliminate(p, null);
+      for (let i = 0; i < g.grid.size; i++) g.grid.setOwner(i, h.id); }));
     await page.waitForTimeout(3000);
     const overShown = await page.isVisible('#over');
     if (!overShown) errors.push(vp.name + ': game over screen not shown');
