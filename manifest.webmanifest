@@ -1,0 +1,14 @@
+{
+  "name": "Tile Takeover",
+  "short_name": "Tile Takeover",
+  "description": "Run, loop and claim the map. An offline territory-capture game.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#7dc95c",
+  "theme_color": "#7dc95c",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
