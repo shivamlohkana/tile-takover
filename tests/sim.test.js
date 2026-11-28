@@ -36,4 +36,21 @@ for (const attract of [true, false]) {
   console.log('   ', table);
   assert.ok(captures > 20, 'bots should capture land');
 }
+// Match timer: getting knocked out must NOT end the match - you respawn.
+{
+  const game = new TT.Game({ minutes: 0.5 }); // 30 s match for the test
+  const h = game.human;
+  for (let f = 0; f < 60 * 5; f++) game.update(1 / 60);
+  game.eliminate(h, null);
+  assert.ok(!game.over, 'KO must not end the match');
+  for (let f = 0; f < 60 * 4; f++) game.update(1 / 60);
+  assert.ok(h.alive, 'human respawns after a KO');
+  assert.strictEqual(game.deaths, 1);
+  for (let f = 0; f < 60 * 20; f++) game.update(1 / 60);
+  assert.ok(!game.over, 'match still running before the timer ends');
+  for (let f = 0; f < 60 * 3; f++) game.update(1 / 60);
+  assert.ok(game.over, 'match ends when the timer runs out');
+  assert.ok(game.result.rank >= 1 && game.result.rank <= game.players.length);
+  console.log('match timer: KO -> respawn, ends at', game.time.toFixed(1) + 's, rank', game.result.rank);
+}
 console.log('sim tests passed');

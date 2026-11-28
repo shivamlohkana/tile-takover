@@ -40,3 +40,13 @@ art, text, colours and code.
 Everything is plain HTML/CSS/JS with **no server, no build step and no
 downloads**. Double-click `index.html` and it runs fully inside your browser
 using your laptop's own CPU/RAM. The whole map is ~5 KB of typed arrays.
+
+## 4. v2: feedback round (competition, avatars, timed matches)
+
+| Step | Change |
+|---|---|
+| 9 | Pixel-art boy & girl sprites drawn from the reference images, 4-frame run cycle, back view, auto outline |
+| 10 | 10 bots with personalities (hunter / raider / builder / balanced), faster thinking, difficulty ramp, raids into enemy land, map 90×90 |
+| 11 | Fixed-length matches (10/12 min): KO → respawn in 3 s, timer HUD, 1-minute warning, final standings + rank coins |
+| 12 | First-visit name & gender screen with animated previews, editable from the menu |
+| 13 | Tests for the timer/respawn rules and the profile flow |

@@ -1,9 +1,9 @@
 // Offline cache. Bump VERSION whenever game files change.
-const VERSION = 'tile-takeover-v1';
+const VERSION = 'tile-takeover-v2';
 const FILES = [
   './', './index.html', './css/style.css', './manifest.webmanifest', './icons/icon.svg',
   './js/util.js', './js/config.js', './js/grid.js', './js/player.js', './js/effects.js', './js/bot.js',
-  './js/game.js', './js/input.js', './js/render.js', './js/audio.js', './js/storage.js', './js/ui.js', './js/main.js',
+  './js/game.js', './js/input.js', './js/sprites.js', './js/render.js', './js/audio.js', './js/storage.js', './js/ui.js', './js/main.js',
 ];
 
 self.addEventListener('install', e => {

@@ -11,10 +11,21 @@ fs.mkdirSync(out, { recursive: true });
   const errors = [];
   for (const vp of [{ name: 'laptop', width: 1280, height: 720 }, { name: 'phone', width: 390, height: 844 }]) {
     const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 1 });
+    await page.addInitScript(() => localStorage.clear());
     page.on('pageerror', e => errors.push(`${vp.name}: ${e.message}`));
     page.on('console', m => { if (m.type() === 'error') errors.push(`${vp.name} console: ${m.text()}`); });
     await page.goto('file://' + path.join(__dirname, '..', 'index.html'));
     await page.waitForTimeout(1200);
+    // First visit: the name + character screen must appear.
+    if (!(await page.isVisible('#profile'))) errors.push(vp.name + ': profile screen not shown on first visit');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: path.join(out, `${vp.name}-profile.png`) });
+    await page.click('#profileOk'); // empty -> error
+    if (!(await page.isVisible('#profileErr'))) errors.push(vp.name + ': profile validation missing');
+    await page.fill('#nameInput', vp.name === 'phone' ? 'Shiv' : 'Asha');
+    await page.click(vp.name === 'phone' ? '.gender[data-g=boy]' : '.gender[data-g=girl]');
+    await page.click('#profileOk');
+    await page.waitForTimeout(600);
     await page.screenshot({ path: path.join(out, `${vp.name}-menu.png`) });
     await page.click('#playBtn');
     // Draw a square loop: right, down, left, up - several times.
@@ -31,9 +42,16 @@ fs.mkdirSync(out, { recursive: true });
     console.log(vp.name, JSON.stringify(state));
     if (state.lb < 1) errors.push(vp.name + ': leaderboard empty');
     await page.screenshot({ path: path.join(out, `${vp.name}-later.png`) });
-    // Force a game over to test the end screen.
+    // A knock-out must not end the match.
     await page.evaluate(() => { const g = TT.app.game; if (g.human.alive) g.eliminate(g.human, null); });
-    await page.waitForTimeout(2200);
+    await page.waitForTimeout(800);
+    if (!(await page.isVisible('#respawn'))) errors.push(vp.name + ': respawn countdown not shown');
+    await page.screenshot({ path: path.join(out, `${vp.name}-ko.png`) });
+    await page.waitForTimeout(3000);
+    if (!(await page.evaluate(() => TT.app.game.human.alive && !TT.app.game.over))) errors.push(vp.name + ': did not respawn');
+    // Fast-forward the clock to the end of the match.
+    await page.evaluate(() => { TT.app.game.time = TT.app.game.duration - 0.2; });
+    await page.waitForTimeout(3000);
     const overShown = await page.isVisible('#over');
     if (!overShown) errors.push(vp.name + ': game over screen not shown');
     await page.screenshot({ path: path.join(out, `${vp.name}-over.png`) });

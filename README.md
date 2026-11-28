@@ -27,6 +27,16 @@ In Chrome or Edge you can then use **⋮ → Install Tile Takeover** to get it a
 | Pause | ❚❚ button | Esc or P |
 | Start / restart | PLAY button | Enter / Space |
 
+## What's new in v2
+
+- **10 bots** on a bigger 90×90 map, each with a personality: hunters chase your trail, raiders loop into
+  other players' land, builders make big greedy loops. They get bolder as the match goes on.
+- **Pixel-art avatars** for boys and girls, based on the reference characters, with a 4-frame run cycle,
+  a back view and mirroring.
+- **Name + character picker** on the first visit. Change it any time with ✏️ edit on the menu.
+- **Timed matches (10 or 12 min):** a knock-out never ends your game. You respawn in 3 s with fresh land.
+  Whoever owns the most land when the timer hits 0:00 wins, and the top 4 get bonus coins.
+
 ## Rules
 
 - You always keep running. You only choose the direction.
@@ -35,7 +45,8 @@ In Chrome or Edge you can then use **⋮ → Install Tile Takeover** to get it a
 - Running through **someone else's trail** sends them back to base. Enclosing them in your loop does the same.
 - Take **all** of a player's land and they're knocked out (KO).
 - Reach milestones (5, 10, 20 … 100 % of the map) for coins, and spend the coins on new colours.
-- Own 100 % of the map to win.
+- The match lasts 10 or 12 minutes (pick on the menu). When you're knocked out you respawn.
+- Most land when the timer ends wins.
 
 ## Project layout
 
@@ -50,6 +61,7 @@ js/effects.js           particles & floating text
 js/bot.js               bot AI
 js/game.js              rules: trails, cutting, capture, KOs, milestones
 js/input.js             joystick + keyboard
+js/sprites.js           pixel-art boy/girl characters + run animation
 js/render.js            pseudo-3D canvas renderer + camera
 js/audio.js             synthesized sound effects (WebAudio)
 js/storage.js           best / coins / streak / skins / records (localStorage)
