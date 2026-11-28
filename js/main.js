@@ -22,7 +22,7 @@ var TT = globalThis.TT = globalThis.TT || {};
       if (!this.hasProfile()) { ui.showProfile(true); return; }
       if (this.mp) this.mp.close();
       const d = TT.store.data;
-      this.beginMatch(new TT.Game({ humanColor: TT.skinColor(), profile: { name: d.name, gender: d.gender }, minutes: d.minutes }));
+      this.beginMatch(new TT.Game({ humanColor: TT.skinColor(), profile: { name: d.name, gender: d.gender }, difficulty: d.difficulty }));
     },
 
     /** Start showing a match (solo game, host game, or a client mirror). */
@@ -89,7 +89,13 @@ var TT = globalThis.TT = globalThis.TT || {};
 
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
-    if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'play') { app.pause(!(app.paused || app.overlay)); return; }
+    if ((e.code === 'Space' || e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'play') {
+      e.preventDefault();                      // stop Space from also "clicking" a focused button
+      if (e.repeat) return;                    // holding Space shouldn't flicker
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      app.pause(!(app.paused || app.overlay));
+      return;
+    }
     if ((e.code === 'Enter' || e.code === 'Space') && app.mode === 'menu' && ui.isOpen('menu')) {
       e.preventDefault();
       TT.audio.init();
@@ -104,7 +110,7 @@ var TT = globalThis.TT = globalThis.TT || {};
     if (!r) return;
     const newBest = r.peak > d.best + 1e-9;
     d.coins += r.coins;
-    TT.store.addRecord({ pct: +r.peak.toFixed(1), rank: r.rank, time: Math.round(r.time), kos: r.kos, date: Date.now(), mp: !!app.mp });
+    TT.store.addRecord({ pct: +r.peak.toFixed(1), rank: r.rank, time: Math.round(r.time), kos: r.kos, date: Date.now(), mp: !!app.mp, diff: app.mp ? 'medium' : d.difficulty });
     ui.showOver(r, newBest);
   }
 
