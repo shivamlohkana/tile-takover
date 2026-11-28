@@ -9,25 +9,37 @@ var TT = globalThis.TT = globalThis.TT || {};
 
   const app = {
     game: null,
-    mode: 'menu', // menu | play | over
+    mode: 'menu', // menu | lobby | play | over
     paused: false,
     overTimer: 0,
+    mp: null,           // TT.Multiplayer while in a room
+    pendingRoom: null,  // room code from a ?room= link
 
+    hasProfile() { const d = TT.store.data; return !!(d.name && d.gender); },
+
+    /** Solo match against bots. */
     start() {
+      if (!this.hasProfile()) { ui.showProfile(true); return; }
+      if (this.mp) this.mp.close();
       const d = TT.store.data;
-      if (!d.name || !d.gender) { ui.showProfile(true); return; }
+      this.beginMatch(new TT.Game({ humanColor: TT.skinColor(), profile: { name: d.name, gender: d.gender }, minutes: d.minutes }));
+    },
+
+    /** Start showing a match (solo game, host game, or a client mirror). */
+    beginMatch(game) {
       TT.store.bumpStreak();
-      this.game = new TT.Game({ humanColor: TT.skinColor(), profile: { name: d.name, gender: d.gender }, minutes: d.minutes });
+      this.game = game;
       this.mode = 'play';
       this.paused = false;
       this.overTimer = 0;
       TT.input.reset();
       TT.input.setEnabled(true);
-      renderer.snap(this.game);
+      renderer.snap(game);
       ui.showGame();
     },
 
     toMenu() {
+      if (this.mp) this.mp.close();
       this.game = new TT.Game({ attract: true }); // bots play in the background
       this.mode = 'menu';
       this.paused = false;
@@ -36,9 +48,30 @@ var TT = globalThis.TT = globalThis.TT || {};
       ui.showMenu();
     },
 
+    openMP(code) {
+      if (!this.hasProfile()) { this.pendingRoom = code || null; ui.showProfile(true); return; }
+      ui.showMP('');
+      if (code) { document.getElementById('codeInput').value = code; this.joinRoom(code); }
+    },
+
+    createRoom() {
+      if (this.mp) this.mp.close();
+      this.mp = new TT.Multiplayer(this, ui);
+      this.mp.create();
+    },
+
+    joinRoom(code) {
+      if (this.mp) this.mp.close();
+      this.mp = new TT.Multiplayer(this, ui);
+      if (!this.mp.join(code)) this.mp = null;
+    },
+
     pause(on) {
-      if (this.mode !== 'play' || this.paused === on) return;
-      this.paused = on;
+      if (this.mode !== 'play' || !!(this.paused || this.overlay) === on) return;
+      document.getElementById('pauseNote').classList.toggle('hidden', !this.mp);
+      // In multiplayer the match can't stop for everyone: only the overlay shows.
+      this.paused = this.mp ? false : on;
+      this.overlay = on;
       TT.input.setEnabled(!on);
       if (on) ui.show('pause'); else ui.hide('pause');
     },
@@ -49,25 +82,29 @@ var TT = globalThis.TT = globalThis.TT || {};
   TT.ui = ui;
   TT.input.init(canvas);
   app.toMenu();
-  if (!TT.store.data.name || !TT.store.data.gender) ui.showProfile(true); // first visit
+
+  const roomParam = TT.net.cleanCode(new URLSearchParams(location.search).get('room'));
+  if (!app.hasProfile()) { if (roomParam) app.pendingRoom = roomParam; ui.showProfile(true); } // first visit
+  else if (roomParam) app.openMP(roomParam);
 
   addEventListener('keydown', e => {
     if (e.target && e.target.tagName === 'INPUT') return;
-    if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'play') { app.pause(!app.paused); return; }
-    if ((e.code === 'Enter' || e.code === 'Space') && (app.mode === 'menu' || app.mode === 'over') &&
-        !ui.isOpen('skins') && !ui.isOpen('records') && !ui.isOpen('profile')) {
+    if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'play') { app.pause(!(app.paused || app.overlay)); return; }
+    if ((e.code === 'Enter' || e.code === 'Space') && app.mode === 'menu' && ui.isOpen('menu')) {
       e.preventDefault();
       TT.audio.init();
       app.start();
     }
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) app.pause(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !app.mp) app.pause(true); });
+  addEventListener('beforeunload', () => { if (app.mp) app.mp.close(); });
 
   function finishRun(g) {
     const r = g.result, d = TT.store.data;
+    if (!r) return;
     const newBest = r.peak > d.best + 1e-9;
     d.coins += r.coins;
-    TT.store.addRecord({ pct: +r.peak.toFixed(1), rank: r.rank, time: Math.round(r.time), kos: r.kos, date: Date.now() });
+    TT.store.addRecord({ pct: +r.peak.toFixed(1), rank: r.rank, time: Math.round(r.time), kos: r.kos, date: Date.now(), mp: !!app.mp });
     ui.showOver(r, newBest);
   }
 
@@ -77,14 +114,23 @@ var TT = globalThis.TT = globalThis.TT || {};
     last = now;
     const g = app.game;
     if (g) {
-      if (!app.paused) g.update(dt);
-      for (const ev of g.drainEvents()) ui.handle(g, ev);
+      if (g.isMirror) {
+        if (app.mp) app.mp.clientTick();
+        g.update(dt);
+      } else {
+        if (g.human && app.mode === 'play' && !app.overlay) g.human.wantDir = TT.input.getDir();
+        if (!app.paused) g.update(dt);
+      }
+      const events = g.drainEvents();
+      for (const ev of events) ui.handle(g, ev);
+      if (app.mp && app.mp.role === 'host') app.mp.hostTick(dt, events);
       if (app.mode === 'play') {
         ui.update(g, dt);
         if (g.over) {
           app.overTimer += dt;
           if (app.overTimer > 2.2) {
             app.mode = 'over';
+            app.overlay = false;
             TT.input.setEnabled(false);
             finishRun(g);
           }

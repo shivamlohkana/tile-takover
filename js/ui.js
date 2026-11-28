@@ -14,11 +14,25 @@ TT.UI = class UI {
     const click = fn => () => { TT.audio.init(); TT.audio.play('click'); fn(); };
 
     $('playBtn').onclick = click(() => app.start());
-    $('againBtn').onclick = click(() => app.start());
-    $('menuBtn').onclick = click(() => app.toMenu());
+    $('againBtn').onclick = click(() => (app.mp && app.mp.role === 'host' ? app.mp.start() : app.start()));
+    $('menuBtn').onclick = click(() => (app.mp ? app.mp.leave() : app.toMenu()));
     $('pauseBtn').onclick = click(() => app.pause(true));
     $('resumeBtn').onclick = click(() => app.pause(false));
-    $('quitBtn').onclick = click(() => app.toMenu());
+    $('quitBtn').onclick = click(() => (app.mp ? app.mp.leave() : app.toMenu()));
+    // multiplayer
+    $('mpBtn').onclick = click(() => app.openMP());
+    $('mpBack').onclick = click(() => this.showMenu());
+    $('createRoom').onclick = click(() => app.createRoom());
+    $('joinRoom').onclick = click(() => app.joinRoom($('codeInput').value));
+    $('codeInput').addEventListener('input', e => { e.target.value = TT.net.cleanCode(e.target.value); });
+    $('codeInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); app.joinRoom(e.target.value); } });
+    $('startMatch').onclick = click(() => app.mp && app.mp.start());
+    $('leaveLobby').onclick = click(() => (app.mp ? app.mp.leave() : app.toMenu()));
+    $('copyCode').onclick = click(() => {
+      const code = $('roomCode').textContent;
+      const done = () => { $('lobbyHint').textContent = 'Code copied! Send it to your friends'; };
+      try { navigator.clipboard.writeText(code).then(done, done); } catch (e) { done(); }
+    });
     $('skinBtn').onclick = click(() => { this.renderSkins(); this.show('skins'); });
     $('recBtn').onclick = click(() => { this.renderRecords(); this.show('records'); });
     $('editProfile').onclick = click(() => this.showProfile(false));
@@ -29,8 +43,11 @@ TT.UI = class UI {
       TT.audio.init(); TT.audio.play('click');
       this.refreshMenu();
     };
-    document.querySelectorAll('#matchSeg button').forEach(b => {
-      b.onclick = click(() => { TT.store.data.minutes = +b.dataset.m; TT.store.save(); this.refreshMenu(); });
+    document.querySelectorAll('.seg button[data-m]').forEach(b => {
+      b.onclick = click(() => {
+        TT.store.data.minutes = +b.dataset.m; TT.store.save(); this.refreshMenu();
+        if (app.mp && app.mp.role === 'host' && app.mode === 'lobby') app.mp.broadcastLobby();
+      });
     });
     document.querySelectorAll('.close').forEach(b => {
       b.onclick = click(() => { b.closest('.screen').classList.add('hidden'); this.refreshMenu(); });
@@ -75,7 +92,8 @@ TT.UI = class UI {
     d.name = name; d.gender = this.pickGender;
     TT.store.save();
     this.hide('profile');
-    this.showMenu();
+    if (this.app.pendingRoom) { const c = this.app.pendingRoom; this.app.pendingRoom = null; this.showMenu(); this.app.openMP(c); }
+    else this.showMenu();
   }
 
   /** Animate the character previews (called every frame). */
@@ -96,17 +114,49 @@ TT.UI = class UI {
     $('mCoins').textContent = d.coins;
     $('mStreak').textContent = d.streak;
     $('soundBtn').innerHTML = d.sound ? '&#128266;' : '&#128263;';
-    document.querySelectorAll('#matchSeg button').forEach(b => b.classList.toggle('sel', +b.dataset.m === d.minutes));
+    document.querySelectorAll('.seg button[data-m]').forEach(b => b.classList.toggle('sel', +b.dataset.m === d.minutes));
   }
 
   showMenu() {
     this.refreshMenu();
-    ['hud', 'pause', 'over', 'skins', 'records', 'profile'].forEach(i => this.hide(i));
+    ['hud', 'pause', 'over', 'skins', 'records', 'profile', 'mp', 'lobby'].forEach(i => this.hide(i));
     this.show('menu');
   }
 
+  // ---------------------------------------------------------------- multiplayer
+  showMP(msg = '', err = false) {
+    ['menu', 'hud', 'pause', 'over', 'skins', 'records', 'profile', 'lobby'].forEach(i => this.hide(i));
+    this.show('mp');
+    this.mpStatus(msg, err);
+  }
+
+  mpStatus(msg, err = false) {
+    const el = this.$('mpStatus');
+    el.textContent = msg || '';
+    el.classList.toggle('err', !!err);
+    const busy = !!msg && !err;
+    this.$('createRoom').disabled = busy;
+    this.$('joinRoom').disabled = busy;
+  }
+
+  showLobby(info, isHost) {
+    const $ = this.$;
+    ['menu', 'hud', 'pause', 'over', 'skins', 'records', 'profile', 'mp'].forEach(i => this.hide(i));
+    this.show('lobby');
+    $('roomCode').textContent = info.code;
+    $('hostControls').classList.toggle('hidden', !isHost);
+    $('lobbyWait').classList.toggle('hidden', isHost);
+    if (!isHost) $('lobbyWait').textContent = `Waiting for the host to start… (${info.minutes} min match)`;
+    $('lobbyHint').textContent = isHost ? 'Share this code. Friends tap MULTIPLAYER → type it → JOIN' : 'You\'re in! Get ready…';
+    const n = info.players.length;
+    $('lobbyPlayers').innerHTML = info.players.map(p =>
+      `<li><i style="background:${p.color}"></i><span>${TT.util.esc(p.name)}</span><small>${p.gender === 'girl' ? 'girl' : 'boy'}${p.host ? ' · host' : ''}</small></li>`).join('') +
+      `<li><i style="background:#ccc"></i><span>+ ${Math.max(3, 11 - n)} bots</span><small>fill the map</small></li>`;
+    this.refreshMenu();
+  }
+
   showGame() {
-    ['menu', 'pause', 'over', 'skins', 'records', 'profile'].forEach(i => this.hide(i));
+    ['menu', 'pause', 'over', 'skins', 'records', 'profile', 'mp', 'lobby'].forEach(i => this.hide(i));
     this.show('hud');
     this.$('toasts').innerHTML = '';
     this.$('warn').classList.add('hidden');
@@ -162,10 +212,18 @@ TT.UI = class UI {
           A.play('ko');
         }
         break;
+      case 'join':
+        if (ev.who && ev.who !== h) this.toast(`${this.nm(ev.who)} joined the match!`, 'good');
+        break;
+      case 'leave':
+        if (ev.who && ev.who !== h) this.toast(`${this.nm(ev.who)} left the match`);
+        break;
       case 'respawn':
+        if (ev.who !== h) break;
         this.toast('You\'re back! Fresh land, go get it', 'good');
         break;
       case 'milestone':
+        if (ev.who !== h) break;
         this.banner(`${ev.pct}% OF THE MAP!`, `+${ev.coins} COINS`);
         A.play('milestone');
         break;
@@ -194,7 +252,8 @@ TT.UI = class UI {
     $('respawn').classList.toggle('hidden', !dead);
     if (dead) $('respawnT').textContent = `Back in ${Math.max(1, Math.ceil(h.respawnTimer))}`;
 
-    const warn = h.alive && h.trail.length >= TT.CONFIG.HEAD_HOME_TRAIL;
+    const trailLen = game.isMirror ? h.trailLen || 0 : h.trail.length;
+    const warn = h.alive && trailLen >= TT.CONFIG.HEAD_HOME_TRAIL;
     if (warn !== this.warnOn) {
       this.warnOn = warn;
       $('warn').classList.toggle('hidden', !warn);
@@ -215,13 +274,17 @@ TT.UI = class UI {
     if (hi >= 5) rows[4] = list[hi];
     this.$('lb').innerHTML = rows.map(r => {
       const rank = list.indexOf(r) + 1;
-      return `<li class="${r.p.isHuman ? 'me' : ''}"><i style="background:${r.p.color}"></i>` +
+      return `<li class="${r.p === game.human ? 'me' : ''}"><i style="background:${r.p.color}"></i>` +
         `<span>${rank}. ${TT.util.esc(r.p.name)}</span><b>${r.v.toFixed(1)}</b></li>`;
     }).join('');
   }
 
   showOver(res, newBest) {
-    const $ = this.$;
+    const $ = this.$, mp = this.app.mp, me = this.app.game && this.app.game.human;
+    const client = mp && mp.role === 'client';
+    $('againBtn').classList.toggle('hidden', !!client);
+    $('overWait').classList.toggle('hidden', !client);
+    $('menuBtn').textContent = mp ? 'Leave room' : 'Menu';
     const medal = ['&#129351;', '&#129352;', '&#129353;'][res.rank - 1] || '';
     $('overTitle').innerHTML = res.rank === 1 ? 'You won! &#127942;' : 'Match over!';
     $('overSub').innerHTML = `${medal} You finished <b>#${res.rank}</b> of ${res.total}` + (res.rankCoins ? ` · +${res.rankCoins} coins` : '');
@@ -235,7 +298,7 @@ TT.UI = class UI {
       ['Time', TT.util.fmtTime(res.time)],
     ].map(([k, v]) => `<div><b>${v}</b><span>${k}</span></div>`).join('');
     $('standings').innerHTML = res.standings.slice(0, 5).map((s, i) =>
-      `<li class="${s.isHuman ? 'me' : ''}"><i style="background:${s.color}"></i><span>${i + 1}. ${TT.util.esc(s.name)}</span><b>${s.pct.toFixed(1)}%</b></li>`).join('');
+      `<li class="${me && s.id === me.id ? 'me' : ''}"><i style="background:${s.color}"></i><span>${i + 1}. ${TT.util.esc(s.name)}</span><b>${s.pct.toFixed(1)}%</b></li>`).join('');
     this.hide('hud');
     this.show('over');
   }

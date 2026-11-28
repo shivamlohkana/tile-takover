@@ -56,7 +56,8 @@
       <span class="chip">&#128293; <b id="mStreak">0</b></span>
     </div>
     <div class="seg" id="matchSeg"><span>Match</span><button data-m="10">10 min</button><button data-m="12">12 min</button></div>
-    <button id="playBtn" class="big-btn">PLAY</button>
+    <button id="playBtn" class="big-btn">PLAY SOLO</button>
+    <button id="mpBtn" class="big-btn alt">&#128101; MULTIPLAYER</button>
     <div class="row">
       <button class="icon-btn" id="recBtn" title="Best runs">&#127942;</button>
       <button class="icon-btn" id="skinBtn" title="Land colour">&#127912;</button>
@@ -68,9 +69,43 @@
   </div>
 </div>
 
+<!-- Multiplayer: create / join -->
+<div id="mp" class="screen hidden">
+  <div class="card">
+    <h2>Multiplayer</h2>
+    <button id="createRoom" class="big-btn">CREATE ROOM</button>
+    <div class="or"><span>or join a friend</span></div>
+    <div class="join-row">
+      <input id="codeInput" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" autocapitalize="characters">
+      <button id="joinRoom" class="btn primary">JOIN</button>
+    </div>
+    <p id="mpStatus" class="sub"></p>
+    <p class="keys">Needs internet. Up to 12 friends per room &middot; bots fill the empty spots &middot; friends can join mid-match.</p>
+    <button id="mpBack" class="btn">Back</button>
+  </div>
+</div>
+
+<!-- Multiplayer lobby -->
+<div id="lobby" class="screen hidden">
+  <div class="card">
+    <h2>Room</h2>
+    <div class="code-row"><span id="roomCode" class="room-code">-----</span>
+      <button id="copyCode" class="icon-btn" title="Copy code">&#128203;</button></div>
+    <p class="sub" id="lobbyHint">Share this code. Friends tap MULTIPLAYER &rarr; type it &rarr; JOIN</p>
+    <ul id="lobbyPlayers"></ul>
+    <div id="hostControls">
+      <div class="seg"><span>Match</span><button data-m="10">10 min</button><button data-m="12">12 min</button></div>
+      <button id="startMatch" class="big-btn">START MATCH</button>
+    </div>
+    <p id="lobbyWait" class="sub hidden">Waiting for the host to start&hellip;</p>
+    <button id="leaveLobby" class="btn">Leave room</button>
+  </div>
+</div>
+
 <div id="pause" class="screen hidden">
   <div class="card">
     <h2>Paused</h2>
+    <p id="pauseNote" class="sub hidden">Multiplayer match keeps running!</p>
     <button id="resumeBtn" class="big-btn">RESUME</button>
     <button id="quitBtn" class="btn">Quit to menu</button>
   </div>
@@ -84,6 +119,7 @@
     <div class="stats" id="overStats"></div>
     <ol id="standings"></ol>
     <button id="againBtn" class="big-btn">PLAY AGAIN</button>
+    <p id="overWait" class="sub hidden">Waiting for the host to start the next match&hellip;</p>
     <button id="menuBtn" class="btn">Menu</button>
   </div>
 </div>
@@ -105,6 +141,7 @@
   </div>
 </div>
 
+<script src="js/vendor/peerjs.min.js"></script>
 <script src="js/util.js"></script>
 <script src="js/config.js"></script>
 <script src="js/grid.js"></script>
@@ -117,6 +154,9 @@
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/storage.js"></script>
+<script src="js/net.js"></script>
+<script src="js/mirror.js"></script>
+<script src="js/multiplayer.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 </body>
