@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#7dc95c">
+<meta name="description" content="Tile Takeover - run, loop, and claim the map.">
+<title>Tile Takeover</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="joy"><div id="joyKnob"></div></div>
+
+<!-- In-game HUD -->
+<div id="hud" class="hidden">
+  <ol id="lb"></ol>
+  <div id="score">
+    <div id="pct">0.0<small>%</small></div>
+    <div id="bar"><i id="barFill"></i></div>
+    <div id="meta">0 KO · 0:00</div>
+  </div>
+  <button id="pauseBtn" class="icon-btn" aria-label="Pause">&#10074;&#10074;</button>
+  <div id="toasts"></div>
+  <div id="banner"></div>
+  <div id="warn" class="hidden">&#9888; Head home!</div>
+  <div id="hint"><b>&#128070; Drag to steer</b><span>Go out, draw a loop, get back to your colour</span></div>
+</div>
+
+<!-- Main menu -->
+<div id="menu" class="screen">
+  <h1 class="logo"><span>TILE</span><span>TAKEOVER</span></h1>
+  <div class="card">
+    <div class="avatar" id="avatar"><i></i></div>
+    <div class="chips">
+      <span class="chip">Best <b id="mBest">0</b>%</span>
+      <span class="chip">&#129689; <b id="mCoins">0</b></span>
+      <span class="chip">&#128293; <b id="mStreak">0</b></span>
+    </div>
+    <button id="playBtn" class="big-btn">PLAY</button>
+    <div class="row">
+      <button class="icon-btn" id="recBtn" title="Best runs">&#127942;</button>
+      <button class="icon-btn" id="skinBtn" title="Colours">&#127912;</button>
+      <button class="icon-btn" id="soundBtn" title="Sound">&#128266;</button>
+    </div>
+    <p class="how">Steer out of your land and loop back to claim everything inside.
+      Run through a rival's trail to send them home. Take all their land to knock them out.</p>
+    <p class="keys">Mouse / touch: drag &nbsp;·&nbsp; Keyboard: WASD / arrows &nbsp;·&nbsp; Esc: pause</p>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="card">
+    <h2>Paused</h2>
+    <button id="resumeBtn" class="big-btn">RESUME</button>
+    <button id="quitBtn" class="btn">Quit to menu</button>
+  </div>
+</div>
+
+<div id="over" class="screen hidden">
+  <div class="card">
+    <h2 id="overTitle">Knocked out!</h2>
+    <div id="overBadge" class="badge hidden">NEW BEST!</div>
+    <div class="stats" id="overStats"></div>
+    <button id="againBtn" class="big-btn">PLAY AGAIN</button>
+    <button id="menuBtn" class="btn">Menu</button>
+  </div>
+</div>
+
+<div id="skins" class="screen hidden">
+  <div class="card">
+    <h2>Colours</h2>
+    <p class="sub">Coins: <b id="sCoins">0</b></p>
+    <div id="skinGrid"></div>
+    <button class="btn close">Close</button>
+  </div>
+</div>
+
+<div id="records" class="screen hidden">
+  <div class="card">
+    <h2>Best runs</h2>
+    <ol id="recList"></ol>
+    <button class="btn close">Close</button>
+  </div>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/config.js"></script>
+<script src="js/grid.js"></script>
+<script src="js/player.js"></script>
+<script src="js/effects.js"></script>
+<script src="js/bot.js"></script>
+<script src="js/game.js"></script>
+<script src="js/input.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
