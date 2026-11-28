@@ -31,3 +31,21 @@ TT.Player = class Player {
     this.x = tx + 0.5; this.y = ty + 0.5;
   }
 };
+
+/** Character looks for the pixel-art sprites (see sprites.js). */
+TT.looks = {
+  human(gender) {
+    return gender === 'girl'
+      ? { gender: 'girl', hoodie: '#24232b', hair: '#1c1517', skin: '#f6d3bf', phones: true }
+      : { gender: 'boy', hoodie: '#24232b', hair: '#7a4a26', skin: '#f2c49b', glasses: true, bag: true };
+  },
+  bot(gender, color) {
+    const C = TT.CONFIG, pick = a => a[Math.floor(Math.random() * a.length)];
+    return {
+      gender, hoodie: color, hair: pick(C.HAIRS), skin: pick(C.SKINS_TONES),
+      phones: gender === 'girl' && Math.random() < 0.55,
+      glasses: gender === 'boy' && Math.random() < 0.5,
+      bag: gender === 'boy' && Math.random() < 0.6,
+    };
+  },
+};

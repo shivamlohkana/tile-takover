@@ -127,74 +127,33 @@ TT.Renderer = class Renderer {
     const g = game.grid;
     const lift = g.owner[g.idx(p.tx, p.ty)] >= 0 ? E : 0;
     const sx = p.x * T, sy = p.y * T - lift;
-    const s = T * 1.35;
-    const run = Math.sin(p.anim * 14);
+    const view = p.dy < -0.55 ? 'back' : 'front';
+    const spr = TT.sprites.get(p.look, view, TT.sprites.frameAt(p.anim * 1.3));
+    const h = T * 1.8, w = (spr.width / spr.height) * h;
 
     ctx.save();
     if (p.flash > 0 && Math.floor(p.flash * 12) % 2 === 0) ctx.globalAlpha = 0.45;
-
-    // shadow
-    ctx.fillStyle = 'rgba(0,0,0,.22)';
-    ctx.beginPath(); ctx.ellipse(sx, sy, s * 0.3, s * 0.12, 0, 0, Math.PI * 2); ctx.fill();
-
-    // legs
-    const lw = s * 0.12, lh = s * 0.32;
-    ctx.fillStyle = '#262838';
-    ctx.fillRect(sx - s * 0.15 + run * s * 0.05, sy - lh, lw, lh - Math.max(0, run) * s * 0.07);
-    ctx.fillRect(sx + s * 0.03 - run * s * 0.05, sy - lh, lw, lh - Math.max(0, -run) * s * 0.07);
-
-    // body
-    const bob = Math.abs(run) * s * 0.03;
-    const by = sy - lh - s * 0.36 - bob;
-    ctx.fillStyle = p.sideColor;
-    ctx.strokeStyle = 'rgba(42,36,64,.9)'; ctx.lineWidth = Math.max(1.5, s * 0.045);
-    rr(ctx, sx - s * 0.23, by, s * 0.46, s * 0.42, s * 0.13); ctx.stroke(); ctx.fill();
-    ctx.fillStyle = p.color;
-    rr(ctx, sx - s * 0.23, by, s * 0.46, s * 0.36, s * 0.13); ctx.fill();
-    // arms
-    ctx.fillStyle = p.sideColor;
-    ctx.beginPath(); ctx.arc(sx - s * 0.27, by + s * 0.18 - run * s * 0.05, s * 0.075, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(sx + s * 0.27, by + s * 0.18 + run * s * 0.05, s * 0.075, 0, Math.PI * 2); ctx.fill();
-
-    // head
-    const hy = by - s * 0.16, hr = s * 0.21;
-    const fx = p.dx * s * 0.06, fy = Math.max(0, p.dy) * s * 0.03;
-    if (p.isHuman) {
-      ctx.fillStyle = '#f2c9a0';
-      ctx.beginPath(); ctx.arc(sx, hy, hr, 0, Math.PI * 2); ctx.stroke(); ctx.fill();
-      ctx.fillStyle = '#1d1d26';
-      ctx.beginPath(); ctx.arc(sx, hy - s * 0.02, hr * 1.04, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
-      if (p.dy > -0.6) {
-        ctx.fillStyle = '#1d1d26';
-        ctx.fillRect(sx - s * 0.09 + fx, hy + s * 0.01 + fy, s * 0.05, s * 0.07);
-        ctx.fillRect(sx + s * 0.04 + fx, hy + s * 0.01 + fy, s * 0.05, s * 0.07);
-      }
-    } else {
-      ctx.fillStyle = p.headColor;
-      ctx.beginPath(); ctx.arc(sx, hy, hr * 1.08, 0, Math.PI * 2); ctx.stroke(); ctx.fill();
-      // antenna
-      ctx.strokeStyle = '#262838'; ctx.lineWidth = Math.max(1.5, s * 0.03);
-      ctx.beginPath(); ctx.moveTo(sx, hy - hr); ctx.lineTo(sx + s * 0.05, hy - hr - s * 0.12); ctx.stroke();
-      ctx.fillStyle = p.color;
-      ctx.beginPath(); ctx.arc(sx + s * 0.05, hy - hr - s * 0.13, s * 0.045, 0, Math.PI * 2); ctx.fill();
-      if (p.dy > -0.6) {
-        ctx.fillStyle = '#22232f';
-        rr(ctx, sx - s * 0.17 + fx, hy - s * 0.06 + fy, s * 0.34, s * 0.13, s * 0.06); ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.fillRect(sx - s * 0.1 + fx, hy - s * 0.03 + fy, s * 0.05, s * 0.05);
-        ctx.fillRect(sx + s * 0.05 + fx, hy - s * 0.03 + fy, s * 0.05, s * 0.05);
-      }
-    }
+    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.beginPath(); ctx.ellipse(sx, sy, T * 0.36, T * 0.14, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(sx, sy);
+    if (p.dx < -0.25) ctx.scale(-1, 1);            // face the way we run
+    ctx.rotate(p.dx * (p.dx < -0.25 ? -0.08 : 0.08)); // slight lean
+    ctx.drawImage(spr, -w / 2, -h + T * 0.06, w, h);
     ctx.restore();
 
-    // name label
-    const label = p.isHuman ? 'You' : p.name;
-    ctx.font = `900 ${Math.round(T * 0.52)}px ${this.fontFamily}`;
+    const label = p.name;
+    ctx.font = `900 ${Math.round(T * 0.5)}px ${this.fontFamily}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(42,36,64,.85)';
-    ctx.strokeText(label, sx, hy - s * 0.42);
+    const ly = sy - h - T * 0.12;
+    ctx.strokeText(label, sx, ly);
     ctx.fillStyle = p.isHuman ? '#ffd23a' : '#ffffff';
-    ctx.fillText(label, sx, hy - s * 0.42);
+    ctx.fillText(label, sx, ly);
+    if (p.isHuman) { // little arrow so you can always find yourself
+      ctx.fillStyle = '#ffd23a';
+      ctx.beginPath(); ctx.moveTo(sx - 5, ly + T * 0.3); ctx.lineTo(sx + 5, ly + T * 0.3); ctx.lineTo(sx, ly + T * 0.3 + 6); ctx.fill();
+    }
   }
 };
 
