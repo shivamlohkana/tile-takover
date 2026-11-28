@@ -1,17 +1,28 @@
 var TT = globalThis.TT = globalThis.TT || {};
 
 /**
- * Bot brain. Each bot has its own personality:
- *   greed - how far it dares to wander from home
- *   aggr  - how likely it is to chase a nearby enemy trail
- * States: home (plan a loop) -> out (follow waypoints) -> return (go to nearest own tile).
+ * Bot brain. Personalities:
+ *   hunter   - hunts other players' trails from far away, likes to target you
+ *   raider   - plans loops that cut into other players' land
+ *   builder  - big, greedy loops in open space
+ *   balanced - a bit of everything
+ * Bots get greedier and more aggressive as the match goes on.
+ * States: home (plan a loop) -> out (follow waypoints) -> return (nearest own tile).
  */
 TT.BotAI = class BotAI {
-  constructor(bot, game) {
+  constructor(bot, game, type = 'balanced') {
+    const R = TT.util.rand;
     this.b = bot;
     this.g = game;
-    this.greed = TT.util.rand(5, 12);
-    this.aggr = TT.util.rand(0.2, 0.8);
+    this.type = type;
+    const P = {
+      hunter: { greed: R(6, 10), aggr: R(0.85, 1), range: R(13, 17), raid: 0.25, humanBias: 0.6 },
+      raider: { greed: R(8, 13), aggr: R(0.6, 0.8), range: R(10, 13), raid: 0.7, humanBias: 0.8 },
+      builder: { greed: R(11, 16), aggr: R(0.45, 0.6), range: R(8, 10), raid: 0.2, humanBias: 1 },
+      balanced: { greed: R(8, 12), aggr: R(0.65, 0.85), range: R(10, 13), raid: 0.4, humanBias: 0.85 },
+    }[type] || {};
+    Object.assign(this, P);
+    this.kos = 0;
     this.reset();
   }
 
@@ -20,7 +31,7 @@ TT.BotAI = class BotAI {
     this.wps = [];
     this.prey = -1;
     this.homeTarget = null;
-    this.think = Math.random() * 0.3;
+    this.think = Math.random() * 0.2;
   }
 
   onWall() {
@@ -30,12 +41,21 @@ TT.BotAI = class BotAI {
 
   center(i) { const n = this.g.n; return { x: (i % n) + 0.5, y: Math.floor(i / n) + 0.5 }; }
 
+  /** 0 at match start -> 1 later on. */
+  ramp() {
+    const d = this.g.duration === Infinity ? 480 : this.g.duration * 0.6;
+    return Math.min(1, this.g.time / d);
+  }
+
   update(dt) {
-    const b = this.b, g = this.g, grid = g.grid, n = g.n;
+    const b = this.b, g = this.g, grid = g.grid;
+    const r = this.ramp();
+    const greed = this.greed * (1 + 0.4 * r);
+    const aggr = Math.min(1, this.aggr + 0.2 * r);
     this.think -= dt;
 
     if (this.think <= 0) {
-      this.think = 0.18 + Math.random() * 0.15;
+      this.think = 0.1 + Math.random() * 0.1;
       const enemies = g.players.filter(q => q !== b && q.alive);
 
       // Danger: how close is any enemy head to my head or my trail?
@@ -49,18 +69,23 @@ TT.BotAI = class BotAI {
             if (d < danger) danger = d;
           }
         }
-        if (b.trail.length > this.greed * 3 || danger < 3 + b.trail.length * 0.12) this.state = 'return';
+        const nerve = this.type === 'hunter' ? 0.09 : 0.12;
+        if (b.trail.length > greed * 3 || danger < 2.5 + b.trail.length * nerve) this.state = 'return';
       }
 
-      // Opportunity: an enemy trail tile close by?
+      // Opportunity: an enemy trail tile within reach? (score = distance, lower is better)
       this.prey = -1;
-      if (Math.random() < this.aggr && b.trail.length < this.greed * 2) {
-        let best = 6 + this.aggr * 4;
+      if (Math.random() < aggr && b.trail.length < greed * 2.2) {
+        let best = this.range * (1 + 0.3 * r);
         for (const q of enemies) {
-          for (const c of q.trail) {
-            const p = this.center(c);
-            const d = Math.hypot(p.x - b.x, p.y - b.y);
-            if (d < best) { best = d; this.prey = c; }
+          if (q.trail.length < 2) continue;
+          const bias = q.isHuman ? this.humanBias : 1;
+          // Aim a little ahead along their trail: the newest tiles are where they are going.
+          const from = Math.max(0, q.trail.length - 40);
+          for (let k = from; k < q.trail.length; k++) {
+            const p = this.center(q.trail[k]);
+            const d = Math.hypot(p.x - b.x, p.y - b.y) * bias;
+            if (d < best) { best = d; this.prey = q.trail[k]; }
           }
         }
       }
@@ -73,7 +98,7 @@ TT.BotAI = class BotAI {
 
     const onOwn = grid.owner[grid.idx(b.tx, b.ty)] === b.id;
     if (this.state === 'return' && b.trail.length === 0 && onOwn) { this.state = 'home'; this.wps = []; }
-    if (this.state === 'home' && this.wps.length === 0) this.plan();
+    if (this.state === 'home' && this.wps.length === 0) this.plan(greed);
 
     let target = null;
     if (this.prey >= 0 && grid.trail[this.prey] >= 0 && grid.trail[this.prey] !== b.id) {
@@ -95,7 +120,7 @@ TT.BotAI = class BotAI {
     const l = Math.hypot(dx, dy) || 1;
     dx /= l; dy /= l;
     [dx, dy] = this.avoid(dx, dy);
-    const k = Math.min(1, dt * 8);
+    const k = Math.min(1, dt * 9);
     b.setDir(b.dx + (dx - b.dx) * k, b.dy + (dy - b.dy) * k);
   }
 
@@ -118,15 +143,36 @@ TT.BotAI = class BotAI {
     return this.b.trail.lastIndexOf(i) >= this.b.trail.length - 2;
   }
 
-  /** Plan a rectangular-ish excursion: out, sideways, then home. */
-  plan() {
-    const b = this.b, n = this.g.n, m = 1.5;
+  /** Nearest tile of someone else's land, sampled around the bot. */
+  findEnemyLand(radius) {
+    const g = this.g, grid = g.grid, b = this.b;
+    let best = null, bestD = 1e9;
+    for (let t = 0; t < 60; t++) {
+      const x = Math.floor(b.x + TT.util.rand(-radius, radius)), y = Math.floor(b.y + TT.util.rand(-radius, radius));
+      if (!grid.inBounds(x, y)) continue;
+      const o = grid.owner[grid.idx(x, y)];
+      if (o < 0 || o === b.id || !g.players[o].alive) continue;
+      const d = Math.hypot(x + 0.5 - b.x, y + 0.5 - b.y);
+      if (d < bestD) { bestD = d; best = { x: x + 0.5, y: y + 0.5, d }; }
+    }
+    return best;
+  }
+
+  /** Plan an excursion: out, sideways, then home. Raiders aim into enemy land. */
+  plan(greed) {
+    const b = this.b, n = this.g.n, m = 1.5, R = TT.util.rand;
     const cl = p => ({ x: TT.util.clamp(p.x, m, n - m), y: TT.util.clamp(p.y, m, n - m) });
-    // Prefer heading toward the centre a bit, so bots don't hug walls.
-    const toC = Math.atan2(n / 2 - b.y, n / 2 - b.x);
-    const a = Math.random() < 0.35 ? toC + TT.util.rand(-0.8, 0.8) : Math.random() * Math.PI * 2;
-    const L1 = this.greed * TT.util.rand(0.6, 1.1) + 3;
-    const L2 = this.greed * TT.util.rand(0.4, 0.9) + 1;
+    let a, L1;
+    const raid = Math.random() < this.raid ? this.findEnemyLand(greed * 2) : null;
+    if (raid) {
+      a = Math.atan2(raid.y - b.y, raid.x - b.x) + R(-0.25, 0.25);
+      L1 = Math.min(raid.d + R(2, 5), greed * 1.8);
+    } else {
+      const toC = Math.atan2(n / 2 - b.y, n / 2 - b.x);
+      a = Math.random() < 0.35 ? toC + R(-0.8, 0.8) : Math.random() * Math.PI * 2;
+      L1 = greed * R(0.6, 1.1) + 3;
+    }
+    const L2 = greed * R(0.4, 0.9) + 1;
     const turn = Math.random() < 0.5 ? 1 : -1;
     const ax = Math.cos(a), ay = Math.sin(a);
     const p1 = cl({ x: b.x + ax * L1, y: b.y + ay * L1 });

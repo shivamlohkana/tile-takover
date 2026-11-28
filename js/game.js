@@ -2,10 +2,11 @@ var TT = globalThis.TT = globalThis.TT || {};
 
 /**
  * Game rules. Pure logic (no DOM): movement, trails, capture, cutting,
- * trapping, knock-outs, respawns and milestones. UI reads `events`.
+ * trapping, knock-outs, respawns, milestones and the match timer.
+ * A match always lasts the full timer: knocked-out players respawn.
  */
 TT.Game = class Game {
-  constructor({ humanColor = TT.CONFIG.SKINS[0].color, humanName = 'You', attract = false } = {}) {
+  constructor({ humanColor = TT.CONFIG.SKINS[0].color, profile = { name: 'You', gender: 'boy' }, minutes = TT.CONFIG.DEFAULT_MINUTES, attract = false } = {}) {
     const C = TT.CONFIG;
     this.n = C.GRID;
     this.grid = new TT.Grid(this.n);
@@ -13,10 +14,13 @@ TT.Game = class Game {
     this.players = [];
     this.events = [];
     this.time = 0;
+    this.duration = attract ? Infinity : minutes * 60;
     this.kos = 0;
+    this.deaths = 0;
     this.peak = 0;
     this.coinsEarned = 0;
     this.milestoneIdx = 0;
+    this.warned = {};
     this.over = false;
     this.result = null;
     this.attract = attract;
@@ -24,14 +28,19 @@ TT.Game = class Game {
     let id = 0;
     this.human = null;
     if (!attract) {
-      this.human = new TT.Player(id++, humanName, humanColor, true);
+      this.human = new TT.Player(id++, profile.name || 'You', humanColor, true);
+      this.human.look = TT.looks.human(profile.gender);
       this.players.push(this.human);
     }
     const colors = TT.util.shuffle(C.PALETTE.filter(c => c !== humanColor));
-    const names = TT.util.shuffle(C.BOT_NAMES.slice());
+    const boys = TT.util.shuffle(C.BOY_NAMES.slice()), girls = TT.util.shuffle(C.GIRL_NAMES.slice());
+    const types = ['hunter', 'raider', 'builder', 'balanced', 'hunter', 'raider', 'balanced', 'hunter', 'builder', 'raider'];
     for (let k = 0; k < C.BOT_COUNT; k++) {
-      const b = new TT.Player(id++, names[k], colors[k % colors.length], false);
-      b.ai = new TT.BotAI(b, this);
+      const gender = k % 2 ? 'girl' : 'boy';
+      const name = (gender === 'girl' ? girls : boys).pop() || 'Bot' + k;
+      const b = new TT.Player(id++, name, colors[k % colors.length], false);
+      b.look = TT.looks.bot(gender, b.color);
+      b.ai = new TT.BotAI(b, this, types[k % types.length]);
       this.players.push(b);
     }
     for (const p of this.players) {
@@ -43,19 +52,21 @@ TT.Game = class Game {
   emit(ev) { this.events.push(ev); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   pct(p) { return (this.grid.counts[p.id] * 100) / this.grid.size; }
+  timeLeft() { return Math.max(0, this.duration - this.time); }
 
   // ---------------------------------------------------------------- spawning
+  /** Free 7x7 area away from other players; if the map is full, steal one. */
   findSpawnSpot() {
     const n = this.n, g = this.grid, r = 3;
-    for (let pass = 0; pass < 2; pass++) {
-      const minDist = pass === 0 ? 10 : 5;
-      for (let t = 0; t < 300; t++) {
+    const passes = [[12, false], [6, false], [8, true], [4, true]];
+    for (const [minDist, steal] of passes) {
+      for (let t = 0; t < 250; t++) {
         const x = TT.util.randInt(r + 2, n - r - 3), y = TT.util.randInt(r + 2, n - r - 3);
         let ok = true;
         for (let yy = y - r; yy <= y + r && ok; yy++)
           for (let xx = x - r; xx <= x + r && ok; xx++) {
             const i = g.idx(xx, yy);
-            if (g.owner[i] !== -1 || g.trail[i] !== -1) ok = false;
+            if (g.trail[i] !== -1 || (!steal && g.owner[i] !== -1)) ok = false;
           }
         if (!ok) continue;
         for (const p of this.players) {
@@ -68,10 +79,14 @@ TT.Game = class Game {
   }
 
   spawn(p, cx, cy) {
-    const g = this.grid, R2 = TT.CONFIG.START_RADIUS2;
+    const g = this.grid, R2 = TT.CONFIG.START_RADIUS2, losers = new Set();
     for (let y = cy - 3; y <= cy + 3; y++)
       for (let x = cx - 3; x <= cx + 3; x++)
-        if (g.inBounds(x, y) && (x - cx) ** 2 + (y - cy) ** 2 <= R2) g.setOwner(g.idx(x, y), p.id);
+        if (g.inBounds(x, y) && (x - cx) ** 2 + (y - cy) ** 2 <= R2) {
+          const i = g.idx(x, y);
+          if (g.owner[i] >= 0 && g.owner[i] !== p.id) losers.add(g.owner[i]);
+          g.setOwner(i, p.id);
+        }
     p.alive = true;
     p.trail = [];
     p.home = { x: cx, y: cy };
@@ -79,25 +94,35 @@ TT.Game = class Game {
     const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     const d = dirs[TT.util.randInt(0, 3)];
     p.setDir(d[0], d[1]);
-    p.flash = 1;
+    p.flash = 1.5;
     if (p.ai) p.ai.reset();
+    for (const id of losers) {
+      const q = this.players[id];
+      if (q && q.alive && g.counts[id] === 0) this.eliminate(q, null);
+    }
+    if (p.isHuman) this.emit({ type: 'respawn', who: p });
   }
 
   // ---------------------------------------------------------------- update
   update(dt) {
-    this.time += this.over ? 0 : dt;
+    if (!this.over) {
+      this.time += dt;
+      const left = this.duration - this.time;
+      if (left <= 0) { this.finish(); return; }
+      if (left <= 60 && !this.warned[60]) { this.warned[60] = 1; this.emit({ type: 'timeleft', secs: 60 }); }
+      if (left <= 10 && !this.warned[10]) { this.warned[10] = 1; this.emit({ type: 'timeleft', secs: 10 }); }
+    }
     for (const p of this.players) {
       if (!p.alive) {
-        if (!p.isHuman) {
-          p.respawnTimer -= dt;
-          if (p.respawnTimer <= 0) {
-            const s = this.findSpawnSpot();
-            if (s) this.spawn(p, s.x, s.y); else p.respawnTimer = 2;
-          }
+        p.respawnTimer -= dt;
+        if (p.respawnTimer <= 0 && !this.over) {
+          const s = this.findSpawnSpot();
+          if (s) this.spawn(p, s.x, s.y); else p.respawnTimer = 1;
         }
         continue;
       }
       if (p.isHuman) {
+        if (this.over) continue; // freeze the player when the whistle blows
         const d = TT.input && TT.input.getDir();
         if (d) p.setDir(d.x, d.y);
       } else {
@@ -120,7 +145,6 @@ TT.Game = class Game {
         this.coinsEarned += coins;
         this.emit({ type: 'milestone', pct: m, coins });
       }
-      if (this.grid.counts[h.id] >= this.grid.size) this.finish(true);
     }
   }
 
@@ -197,7 +221,7 @@ TT.Game = class Game {
 
     const gained = (changed.length * 100) / g.size;
     if (p.isHuman) {
-      this.fx.text(p.x, p.y - 1.2, '+' + gained.toFixed(1) + '%');
+      this.fx.text(p.x, p.y - 1.6, '+' + gained.toFixed(1) + '%');
       const step = Math.max(1, Math.floor(changed.length / 24));
       for (let k = 0; k < changed.length; k += step) {
         const c = changed[k];
@@ -230,27 +254,47 @@ TT.Game = class Game {
   eliminate(p, by) {
     if (!p.alive) return;
     this.clearTrail(p);
-    // Any scraps of land left (e.g. self-inflicted) go neutral.
     if (this.grid.counts[p.id] > 0) {
       const own = this.grid.owner;
       for (let i = 0; i < own.length; i++) if (own[i] === p.id) this.grid.setOwner(i, -1);
     }
     p.alive = false;
-    p.respawnTimer = TT.CONFIG.RESPAWN_DELAY;
     this.fx.burst(p.x, p.y, p.color, 40, 7);
+    if (p.isHuman) {
+      this.deaths++;
+      p.respawnTimer = TT.CONFIG.HUMAN_RESPAWN;
+    } else {
+      p.respawnTimer = TT.CONFIG.RESPAWN_DELAY;
+    }
     if (by && by === this.human && p !== this.human) {
       this.kos++;
       this.coinsEarned += TT.CONFIG.KO_COINS;
     }
+    if (by && by.ai) by.ai.kos = (by.ai.kos || 0) + 1;
     this.emit({ type: 'ko', who: p, by });
-    if (p === this.human) this.finish(false);
   }
 
-  finish(win) {
+  standings() {
+    return this.players
+      .map(p => ({ id: p.id, name: p.name, color: p.color, isHuman: p.isHuman, pct: p.alive ? this.pct(p) : 0 }))
+      .sort((a, b) => b.pct - a.pct);
+  }
+
+  finish() {
     if (this.over) return;
     this.over = true;
-    if (win) this.peak = 100;
-    this.result = { win, peak: this.peak, time: this.time, kos: this.kos, coins: this.coinsEarned };
-    this.emit({ type: 'over', win });
+    for (const p of this.players) if (p.alive) this.clearTrail(p);
+    const st = this.standings();
+    const h = this.human;
+    const rank = h ? st.findIndex(s => s.isHuman) + 1 : 0;
+    const rankCoins = TT.CONFIG.RANK_COINS[rank - 1] || 0;
+    this.coinsEarned += rankCoins;
+    this.result = {
+      rank, total: st.length, rankCoins,
+      finalPct: h && h.alive ? this.pct(h) : 0,
+      peak: this.peak, time: this.time, kos: this.kos, deaths: this.deaths,
+      coins: this.coinsEarned, standings: st,
+    };
+    this.emit({ type: 'over', rank });
   }
 };
