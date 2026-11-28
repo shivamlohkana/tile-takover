@@ -14,8 +14,10 @@ var TT = globalThis.TT = globalThis.TT || {};
     overTimer: 0,
 
     start() {
+      const d = TT.store.data;
+      if (!d.name || !d.gender) { ui.showProfile(true); return; }
       TT.store.bumpStreak();
-      this.game = new TT.Game({ humanColor: TT.skinColor() });
+      this.game = new TT.Game({ humanColor: TT.skinColor(), profile: { name: d.name, gender: d.gender }, minutes: d.minutes });
       this.mode = 'play';
       this.paused = false;
       this.overTimer = 0;
@@ -44,12 +46,16 @@ var TT = globalThis.TT = globalThis.TT || {};
 
   const ui = new TT.UI(app);
   TT.app = app;
+  TT.ui = ui;
   TT.input.init(canvas);
   app.toMenu();
+  if (!TT.store.data.name || !TT.store.data.gender) ui.showProfile(true); // first visit
 
   addEventListener('keydown', e => {
+    if (e.target && e.target.tagName === 'INPUT') return;
     if ((e.code === 'Escape' || e.code === 'KeyP') && app.mode === 'play') { app.pause(!app.paused); return; }
-    if ((e.code === 'Enter' || e.code === 'Space') && (app.mode === 'menu' || app.mode === 'over') && !ui.isOpen('skins') && !ui.isOpen('records')) {
+    if ((e.code === 'Enter' || e.code === 'Space') && (app.mode === 'menu' || app.mode === 'over') &&
+        !ui.isOpen('skins') && !ui.isOpen('records') && !ui.isOpen('profile')) {
       e.preventDefault();
       TT.audio.init();
       app.start();
@@ -61,7 +67,7 @@ var TT = globalThis.TT = globalThis.TT || {};
     const r = g.result, d = TT.store.data;
     const newBest = r.peak > d.best + 1e-9;
     d.coins += r.coins;
-    TT.store.addRecord({ pct: +r.peak.toFixed(1), time: Math.round(r.time), kos: r.kos, win: r.win, date: Date.now() });
+    TT.store.addRecord({ pct: +r.peak.toFixed(1), rank: r.rank, time: Math.round(r.time), kos: r.kos, date: Date.now() });
     ui.showOver(r, newBest);
   }
 
@@ -77,7 +83,7 @@ var TT = globalThis.TT = globalThis.TT || {};
         ui.update(g, dt);
         if (g.over) {
           app.overTimer += dt;
-          if (app.overTimer > 1.6) {
+          if (app.overTimer > 2.2) {
             app.mode = 'over';
             TT.input.setEnabled(false);
             finishRun(g);
@@ -86,6 +92,7 @@ var TT = globalThis.TT = globalThis.TT || {};
       }
       renderer.draw(g, app.paused ? 0 : dt);
     }
+    ui.tick(now / 1000);
     requestAnimationFrame(frame);
   }
   requestAnimationFrame(frame);

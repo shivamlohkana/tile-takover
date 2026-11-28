@@ -20,33 +20,50 @@
   <div id="score">
     <div id="pct">0.0<small>%</small></div>
     <div id="bar"><i id="barFill"></i></div>
-    <div id="meta">0 KO · 0:00</div>
+    <div id="meta">0 KO · 12:00</div>
   </div>
   <button id="pauseBtn" class="icon-btn" aria-label="Pause">&#10074;&#10074;</button>
   <div id="toasts"></div>
   <div id="banner"></div>
+  <div id="respawn" class="hidden"><b>KNOCKED OUT</b><span id="respawnT">Back in 3</span></div>
   <div id="warn" class="hidden">&#9888; Head home!</div>
   <div id="hint"><b>&#128070; Drag to steer</b><span>Go out, draw a loop, get back to your colour</span></div>
 </div>
 
+<!-- First visit: name + character -->
+<div id="profile" class="screen hidden">
+  <div class="card">
+    <h2>Who's playing?</h2>
+    <input id="nameInput" maxlength="12" placeholder="Your name" autocomplete="off" spellcheck="false">
+    <div class="genders">
+      <button class="gender" data-g="boy"><canvas id="pvBoy" width="88" height="132"></canvas><span>Boy</span></button>
+      <button class="gender" data-g="girl"><canvas id="pvGirl" width="88" height="132"></canvas><span>Girl</span></button>
+    </div>
+    <p id="profileErr" class="err hidden">Type your name and pick a character</p>
+    <button id="profileOk" class="big-btn">LET'S GO</button>
+  </div>
+</div>
+
 <!-- Main menu -->
-<div id="menu" class="screen">
+<div id="menu" class="screen hidden">
   <h1 class="logo"><span>TILE</span><span>TAKEOVER</span></h1>
   <div class="card">
-    <div class="avatar" id="avatar"><i></i></div>
+    <canvas id="menuAvatar" width="72" height="99"></canvas>
+    <div class="pname"><span id="mName">You</span> <button id="editProfile" class="link" title="Change name / character">&#9999;&#65039; edit</button></div>
     <div class="chips">
       <span class="chip">Best <b id="mBest">0</b>%</span>
       <span class="chip">&#129689; <b id="mCoins">0</b></span>
       <span class="chip">&#128293; <b id="mStreak">0</b></span>
     </div>
+    <div class="seg" id="matchSeg"><span>Match</span><button data-m="10">10 min</button><button data-m="12">12 min</button></div>
     <button id="playBtn" class="big-btn">PLAY</button>
     <div class="row">
       <button class="icon-btn" id="recBtn" title="Best runs">&#127942;</button>
-      <button class="icon-btn" id="skinBtn" title="Colours">&#127912;</button>
+      <button class="icon-btn" id="skinBtn" title="Land colour">&#127912;</button>
       <button class="icon-btn" id="soundBtn" title="Sound">&#128266;</button>
     </div>
-    <p class="how">Steer out of your land and loop back to claim everything inside.
-      Run through a rival's trail to send them home. Take all their land to knock them out.</p>
+    <p class="how">Loop out of your land and back to claim it. Run through a rival's trail to send them home.
+      Take all their land to knock them out. Most land when the timer ends wins!</p>
     <p class="keys">Mouse / touch: drag &nbsp;·&nbsp; Keyboard: WASD / arrows &nbsp;·&nbsp; Esc: pause</p>
   </div>
 </div>
@@ -61,9 +78,11 @@
 
 <div id="over" class="screen hidden">
   <div class="card">
-    <h2 id="overTitle">Knocked out!</h2>
+    <h2 id="overTitle">Match over!</h2>
+    <p id="overSub" class="sub"></p>
     <div id="overBadge" class="badge hidden">NEW BEST!</div>
     <div class="stats" id="overStats"></div>
+    <ol id="standings"></ol>
     <button id="againBtn" class="big-btn">PLAY AGAIN</button>
     <button id="menuBtn" class="btn">Menu</button>
   </div>
@@ -71,7 +90,7 @@
 
 <div id="skins" class="screen hidden">
   <div class="card">
-    <h2>Colours</h2>
+    <h2>Land colour</h2>
     <p class="sub">Coins: <b id="sCoins">0</b></p>
     <div id="skinGrid"></div>
     <button class="btn close">Close</button>
@@ -94,6 +113,7 @@
 <script src="js/bot.js"></script>
 <script src="js/game.js"></script>
 <script src="js/input.js"></script>
+<script src="js/sprites.js"></script>
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/storage.js"></script>

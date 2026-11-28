@@ -63,7 +63,9 @@ TT.input = (function () {
     target.addEventListener('pointerup', end);
     target.addEventListener('pointercancel', end);
 
+    const typing = e => e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
     addEventListener('keydown', e => {
+      if (typing(e)) return;
       const k = keyOf(e);
       if (!k) return;
       e.preventDefault();
