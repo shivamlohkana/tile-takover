@@ -127,7 +127,7 @@ TT.Renderer = class Renderer {
     const g = game.grid;
     const lift = g.owner[g.idx(p.tx, p.ty)] >= 0 ? E : 0;
     const sx = p.x * T, sy = p.y * T - lift;
-    const s = T * 1.15;
+    const s = T * 1.35;
     const run = Math.sin(p.anim * 14);
 
     ctx.save();
@@ -147,7 +147,8 @@ TT.Renderer = class Renderer {
     const bob = Math.abs(run) * s * 0.03;
     const by = sy - lh - s * 0.36 - bob;
     ctx.fillStyle = p.sideColor;
-    rr(ctx, sx - s * 0.23, by, s * 0.46, s * 0.42, s * 0.13); ctx.fill();
+    ctx.strokeStyle = 'rgba(42,36,64,.9)'; ctx.lineWidth = Math.max(1.5, s * 0.045);
+    rr(ctx, sx - s * 0.23, by, s * 0.46, s * 0.42, s * 0.13); ctx.stroke(); ctx.fill();
     ctx.fillStyle = p.color;
     rr(ctx, sx - s * 0.23, by, s * 0.46, s * 0.36, s * 0.13); ctx.fill();
     // arms
@@ -160,7 +161,7 @@ TT.Renderer = class Renderer {
     const fx = p.dx * s * 0.06, fy = Math.max(0, p.dy) * s * 0.03;
     if (p.isHuman) {
       ctx.fillStyle = '#f2c9a0';
-      ctx.beginPath(); ctx.arc(sx, hy, hr, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, hy, hr, 0, Math.PI * 2); ctx.stroke(); ctx.fill();
       ctx.fillStyle = '#1d1d26';
       ctx.beginPath(); ctx.arc(sx, hy - s * 0.02, hr * 1.04, Math.PI * 1.02, Math.PI * 1.98); ctx.fill();
       if (p.dy > -0.6) {
@@ -170,7 +171,7 @@ TT.Renderer = class Renderer {
       }
     } else {
       ctx.fillStyle = p.headColor;
-      ctx.beginPath(); ctx.arc(sx, hy, hr * 1.08, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(sx, hy, hr * 1.08, 0, Math.PI * 2); ctx.stroke(); ctx.fill();
       // antenna
       ctx.strokeStyle = '#262838'; ctx.lineWidth = Math.max(1.5, s * 0.03);
       ctx.beginPath(); ctx.moveTo(sx, hy - hr); ctx.lineTo(sx + s * 0.05, hy - hr - s * 0.12); ctx.stroke();
