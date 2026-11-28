@@ -27,6 +27,27 @@ In Chrome or Edge you can then use **⋮ → Install Tile Takeover** to get it a
 | Pause | ❚❚ button | Esc or P |
 | Start / restart | PLAY button | Enter / Space |
 
+## Two ways to play
+
+1. **PLAY SOLO:** you against 10 bots, works offline.
+2. **MULTIPLAYER:** one person taps **MULTIPLAYER → CREATE ROOM** and gets a 5-letter code like `KUWWU`.
+   Friends tap **MULTIPLAYER**, type the code, and tap **JOIN**. Friends can also join halfway through a match.
+   Up to 12 people per room, and bots fill the empty spots.
+
+### How multiplayer works
+
+- The **host's browser runs the match**. Everyone else sends only their steering and gets 20 updates a second back.
+- Browsers connect directly to each other (WebRTC, via [PeerJS](https://peerjs.com)). The free PeerJS server is only
+  used to find the room from the code, so there's **no game server to pay for or run**.
+- **Everyone needs internet**, and everyone needs the game itself: either the same files, or (easiest) the same
+  website link if you put the folder online (GitHub Pages, Netlify, Render…). A link like `…/index.html?room=KUWWU` opens the
+  room directly.
+- The host should keep the game tab open and in front, because browsers slow down background tabs.
+- A few strict networks (some offices, schools and mobile carriers) block direct connections. If joining fails there, try
+  another Wi-Fi or a phone hotspot.
+- Optional self-hosted matchmaking: run `npx peerjs --port 9000` and open the game with
+  `?peerHost=YOUR-IP&peerPort=9000`.
+
 ## What's new in v2
 
 - **10 bots** on a bigger 90×90 map, each with a personality: hunters chase your trail, raiders loop into
@@ -65,6 +86,10 @@ js/sprites.js           pixel-art boy/girl characters + run animation
 js/render.js            pseudo-3D canvas renderer + camera
 js/audio.js             synthesized sound effects (WebAudio)
 js/storage.js           best / coins / streak / skins / records (localStorage)
+js/net.js               PeerJS wrapper: room codes, connect, chunked messages
+js/mirror.js            client-side copy of the host's match (smoothing, prediction)
+js/multiplayer.js       rooms, lobby, host->client sync, heartbeat, mid-match join
+js/vendor/peerjs.min.js PeerJS 1.5.4 (MIT), bundled so no CDN is needed
 js/ui.js                HUD + menus
 js/main.js              app boot + main loop
 manifest.webmanifest    PWA manifest
@@ -78,6 +103,7 @@ docs/WORKFLOW.md        analysis of the reference video + build plan
 ```bash
 npm test                      # capture + headless bot simulation tests
 npm run test:browser          # plays the game in headless Chromium (npm i first)
+npm run test:mp               # 3 browsers play one room (needs a local peer server, see the test file)
 ```
 
 ## Roadmap to an app

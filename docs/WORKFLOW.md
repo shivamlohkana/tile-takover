@@ -50,3 +50,13 @@ using your laptop's own CPU/RAM. The whole map is ~5 KB of typed arrays.
 | 11 | Fixed-length matches (10/12 min): KO → respawn in 3 s, timer HUD, 1-minute warning, final standings + rank coins |
 | 12 | First-visit name & gender screen with animated previews, editable from the menu |
 | 13 | Tests for the timer/respawn rules and the profile flow |
+
+## 5. v3: multiplayer rooms
+
+| Step | Change |
+|---|---|
+| 13 | Fix: trails over someone else's land were hidden under the blocks; now drawn on top in light yellow with the runner's colour as border |
+| 14 | Engine supports many humans: per-player stats, unique colours, join/leave mid-match, per-player results |
+| 15 | Networking: PeerJS rooms with 5-letter codes, host-authoritative sync (20 Hz, only changed tiles), RLE map snapshot, chunking for >16 KB messages, heartbeat for dropped players, client prediction |
+| 16 | Screens: Solo / Multiplayer menu, create/join, lobby with players + bots, multiplayer pause & results, `?room=CODE` links |
+| 17 | 3-browser end-to-end test (create, wrong code, join, steer, sync check, mid-match join, leave, results, rematch, host leaving) |
