@@ -64,8 +64,8 @@ docs/WORKFLOW.md        analysis of the reference video + build plan
 ## Tests
 
 ```bash
-node tests/grid.test.js       # capture algorithm unit tests
-node tests/smoke.test.js      # plays the game in headless Chromium (needs playwright)
+npm test                      # capture + headless bot simulation tests
+npm run test:browser          # plays the game in headless Chromium (npm i first)
 ```
 
 ## Roadmap to an app

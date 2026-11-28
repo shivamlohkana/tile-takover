@@ -1,0 +1,14 @@
+{
+  "name": "tile-takeover",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Original territory-capture browser game. No build step: open index.html.",
+  "scripts": {
+    "start": "npx --yes serve -l 8080 .",
+    "test": "node tests/grid.test.js && node tests/sim.test.js",
+    "test:browser": "node tests/smoke.test.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.40.0"
+  }
+}
