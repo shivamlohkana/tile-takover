@@ -70,13 +70,12 @@ TT.Renderer = class Renderer {
     for (let y = y0; y <= y1; y++)
       for (let x = x0 + ((x0 + y) & 1); x <= x1; x += 2) ctx.fillRect(x * T, y * T, T, T);
 
-    // trails (flat, slightly lifted)
+    // trails on open grass (flat, slightly lifted)
     for (let y = y0; y <= y1; y++) {
       for (let x = x0; x <= x1; x++) {
-        const t = g.trail[y * n + x];
-        if (t < 0) continue;
-        const p = game.players[t];
-        ctx.fillStyle = p.trailColor;
+        const i = y * n + x, t = g.trail[i];
+        if (t < 0 || g.owner[i] >= 0) continue;
+        ctx.fillStyle = game.players[t].trailColor;
         ctx.fillRect(x * T, y * T - 2, T, T);
       }
     }
@@ -91,6 +90,29 @@ TT.Renderer = class Renderer {
         ctx.fillRect(x * T, y * T - E, T, T + E);
         ctx.fillStyle = p.color;
         ctx.fillRect(x * T, y * T - E, T - 1, T - 1);
+      }
+    }
+
+    // trails crossing someone's land: drawn ON TOP of the blocks in a bright
+    // light-yellow (white on very light land) with the runner's colour as a
+    // border, gently pulsing, so they are always easy to spot.
+    const pulse = 0.82 + 0.18 * Math.sin(performance.now() / 160);
+    const bw = Math.max(2, Math.round(T * 0.1));
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const i = y * n + x, t = g.trail[i], o = g.owner[i];
+        if (t < 0 || o < 0) continue;
+        const runner = game.players[t], land = game.players[o];
+        const tx = x * T, ty = y * T - E;
+        ctx.fillStyle = land.lightLand ? '#ffffff' : '#fff3a6';
+        ctx.fillRect(tx, ty, T - 1, T - 1);
+        ctx.fillStyle = runner.id === o ? runner.sideColor : runner.color;
+        ctx.globalAlpha = pulse;
+        ctx.fillRect(tx, ty, T - 1, bw);
+        ctx.fillRect(tx, ty + T - 1 - bw, T - 1, bw);
+        ctx.fillRect(tx, ty, bw, T - 1);
+        ctx.fillRect(tx + T - 1 - bw, ty, bw, T - 1);
+        ctx.globalAlpha = 1;
       }
     }
 

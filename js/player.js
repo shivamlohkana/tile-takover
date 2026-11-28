@@ -9,6 +9,8 @@ TT.Player = class Player {
     this.trailColor = TT.util.mix(color, '#ffffff', 0.62);
     this.sideColor = TT.util.shade(color, -0.3);
     this.headColor = TT.util.shade(color, 0.12);
+    const [r, g, b] = TT.util.hexToRgb(color);
+    this.lightLand = (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.68; // e.g. yellow land
     this.x = 0; this.y = 0;        // position in tile units (centre of tile = +0.5)
     this.dx = 1; this.dy = 0;      // unit heading
     this.tx = 0; this.ty = 0;      // current tile
