@@ -4,6 +4,13 @@ An original browser game in the territory-capture genre. Run out of your land, d
 and get back home to claim everything inside it. Cut other players' trails to send them
 home, and take all of their land to knock them out.
 
+## Play online
+
+**▶ https://shivamlohkana.github.io/tile-takover/**
+
+Send that link to friends. For multiplayer, create a room and share the code, or send
+`https://shivamlohkana.github.io/tile-takover/?room=YOURCODE` to drop them straight into your room.
+
 ## Play
 
 **Option 1: just open it.** Double-click `index.html` and it runs in Chrome, Edge or Firefox.
