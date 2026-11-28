@@ -2,8 +2,10 @@ var TT = globalThis.TT = globalThis.TT || {};
 
 /**
  * Game rules. Pure logic (no DOM): movement, trails, capture, cutting,
- * trapping, knock-outs, respawns, milestones and the match timer.
- * A match always lasts the full timer: knocked-out players respawn.
+ * trapping, knock-outs, respawns and milestones.
+ * There is no timer: the match ends when one player owns 100% of the map.
+ * Knocked-out players respawn, but only on free land (never stealing it),
+ * so 100% is always reachable.
  */
 TT.Game = class Game {
   /**
@@ -11,16 +13,18 @@ TT.Game = class Game {
    * (Single-player can still pass humanColor + profile.)
    */
   constructor({ humanColor = TT.CONFIG.SKINS[0].color, profile = { name: 'You', gender: 'boy' }, humans = null,
-    botCount = TT.CONFIG.BOT_COUNT, minutes = TT.CONFIG.DEFAULT_MINUTES, attract = false } = {}) {
+    botCount = null, difficulty = 'medium', attract = false } = {}) {
     const C = TT.CONFIG;
+    this.difficulty = C.DIFFICULTY[difficulty] ? difficulty : 'medium';
+    this.diff = C.DIFFICULTY[this.difficulty];
+    if (botCount === null) botCount = this.diff.botCount;
     this.n = C.GRID;
     this.grid = new TT.Grid(this.n);
     this.fx = new TT.Effects();
     this.players = [];
     this.events = [];
     this.time = 0;
-    this.duration = attract ? Infinity : minutes * 60;
-    this.warned = {};
+    this.winner = null;
     this.over = false;
     this.result = null;
     this.attract = attract;
@@ -91,21 +95,19 @@ TT.Game = class Game {
   emit(ev) { this.events.push(ev); }
   drainEvents() { const e = this.events; this.events = []; return e; }
   pct(p) { return (this.grid.counts[p.id] * 100) / this.grid.size; }
-  timeLeft() { return Math.max(0, this.duration - this.time); }
 
   // ---------------------------------------------------------------- spawning
-  /** Free 7x7 area away from other players; if the map is full, steal one. */
+  /** Free 5x5 area (no land, no trails) away from other players, or null. */
   findSpawnSpot() {
-    const n = this.n, g = this.grid, r = 3;
-    const passes = [[12, false], [6, false], [8, true], [4, true]];
-    for (const [minDist, steal] of passes) {
+    const n = this.n, g = this.grid, r = 2;
+    for (const minDist of [12, 6, 3]) {
       for (let t = 0; t < 250; t++) {
         const x = TT.util.randInt(r + 2, n - r - 3), y = TT.util.randInt(r + 2, n - r - 3);
         let ok = true;
         for (let yy = y - r; yy <= y + r && ok; yy++)
           for (let xx = x - r; xx <= x + r && ok; xx++) {
             const i = g.idx(xx, yy);
-            if (g.trail[i] !== -1 || (!steal && g.owner[i] !== -1)) ok = false;
+            if (g.trail[i] !== -1 || g.owner[i] !== -1) ok = false;
           }
         if (!ok) continue;
         for (const p of this.players) {
@@ -144,20 +146,14 @@ TT.Game = class Game {
 
   // ---------------------------------------------------------------- update
   update(dt) {
-    if (!this.over) {
-      this.time += dt;
-      const left = this.duration - this.time;
-      if (left <= 0) { this.finish(); return; }
-      if (left <= 60 && !this.warned[60]) { this.warned[60] = 1; this.emit({ type: 'timeleft', secs: 60 }); }
-      if (left <= 10 && !this.warned[10]) { this.warned[10] = 1; this.emit({ type: 'timeleft', secs: 10 }); }
-    }
+    if (!this.over) this.time += dt;
     for (const p of this.players) {
       if (p.gone) continue;
       if (!p.alive) {
         p.respawnTimer -= dt;
         if (p.respawnTimer <= 0 && !this.over) {
           const s = this.findSpawnSpot();
-          if (s) this.spawn(p, s.x, s.y); else p.respawnTimer = 1;
+          if (s) this.spawn(p, s.x, s.y); else p.respawnTimer = 0.5; // waiting for free land
         }
         continue;
       }
@@ -186,11 +182,17 @@ TT.Game = class Game {
           this.emit({ type: 'milestone', who: h, pct: m, coins });
         }
       }
+      // Victory: someone owns the whole map.
+      if (!this.attract) {
+        for (const p of this.players) {
+          if (p.alive && this.grid.counts[p.id] >= this.grid.size) { this.finish(p); break; }
+        }
+      }
     }
   }
 
   move(p, dt) {
-    const sp = p.isHuman ? TT.CONFIG.PLAYER_SPEED : TT.CONFIG.BOT_SPEED;
+    const sp = p.isHuman ? TT.CONFIG.PLAYER_SPEED : this.diff.speed;
     let nx = p.x + p.dx * sp * dt, ny = p.y + p.dy * sp * dt;
     const lo = 0.5, hi = this.n - 0.5;
     let hit = false;
@@ -282,8 +284,9 @@ TT.Game = class Game {
     this.clearTrail(p);
     const g = this.grid;
     if (g.counts[p.id] <= 0) { this.eliminate(p, by); return; }
-    let i = g.inBounds(p.home.x, p.home.y) ? g.idx(p.home.x, p.home.y) : -1;
-    if (i < 0 || g.owner[i] !== p.id) i = g.nearestOwned(p.id, p.home.x, p.home.y);
+    // Back to the closest tile of your own land from where you got hit,
+    // not all the way to the original spawn point.
+    const i = g.nearestOwned(p.id, p.tx, p.ty);
     const hx = i % this.n, hy = Math.floor(i / this.n);
     p.home = { x: hx, y: hy };
     p.place(hx, hy);
@@ -333,13 +336,17 @@ TT.Game = class Game {
     };
   }
 
-  finish() {
+  finish(winner = null) {
     if (this.over) return;
     this.over = true;
+    this.winner = winner;
+    if (winner && winner.isHuman) winner.peak = 100;
     const st = this.standings();
     for (const p of this.players) if (p.isHuman && !p.gone) p.result = this.resultFor(p, st);
     for (const p of this.players) if (p.alive) this.clearTrail(p);
     this.result = this.human ? this.human.result : null;
-    this.emit({ type: 'over', rank: this.result ? this.result.rank : 0 });
+    if (this.result && winner) this.result.winner = winner.name;
+    for (const p of this.players) if (p.result && winner) p.result.winner = winner.name;
+    this.emit({ type: 'over', rank: this.result ? this.result.rank : 0, who: winner });
   }
 };

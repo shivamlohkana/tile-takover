@@ -81,7 +81,7 @@ TT.Multiplayer = class Multiplayer {
     const me = this.myProfile();
     return {
       code: this.code,
-      minutes: TT.store.data.minutes,
+      difficulty: TT.CONFIG.DIFFICULTY[TT.CONFIG.MULTIPLAYER_DIFFICULTY].label,
       players: this.dedupeColors([{ name: me.name, gender: me.gender, color: me.color, host: true }]
         .concat([...this.clients.values()].map(c => ({ name: c.profile.name, gender: c.profile.gender, color: c.profile.color })))),
     };
@@ -183,7 +183,7 @@ TT.Multiplayer = class Multiplayer {
     const list = [...this.clients.values()];
     const humans = [{ profile: me, color: me.color }].concat(list.map(c => ({ profile: c.profile, color: c.profile.color })));
     const botCount = Math.max(3, 11 - humans.length);
-    const game = new TT.Game({ humans, botCount, minutes: TT.store.data.minutes });
+    const game = new TT.Game({ humans, botCount, difficulty: TT.CONFIG.MULTIPLAYER_DIFFICULTY });
     list.forEach((c, k) => { c.pid = k + 1; });
     this.lastOwner = Int8Array.from(game.grid.owner);
     this.lastTrail = Int8Array.from(game.grid.trail);
@@ -200,7 +200,7 @@ TT.Multiplayer = class Multiplayer {
       TT.net.send(c.conn, {
         t: 'start', you: c.pid, n: g.n,
         owner: TT.rle.encode(g.grid.owner), trail: TT.rle.encode(g.grid.trail),
-        players: this.meta(), state: this.playerTuples(), time: g.time, duration: g.duration,
+        players: this.meta(), state: this.playerTuples(), time: g.time, botSpeed: g.diff.speed,
       });
     } catch (e) { /* ignore */ }
   }
@@ -286,7 +286,7 @@ TT.Multiplayer = class Multiplayer {
         if (g && g.isMirror && !g.over) {
           g.result = m.r;
           g.over = true;
-          g.events.push({ type: 'over', rank: m.r.rank });
+          g.events.push({ type: 'over', rank: m.r.rank, winnerName: m.r.winner });
         }
         break;
       case 'full':

@@ -20,7 +20,7 @@
   <div id="score">
     <div id="pct">0.0<small>%</small></div>
     <div id="bar"><i id="barFill"></i></div>
-    <div id="meta">0 KO · 12:00</div>
+    <div id="meta">0 KO · 0:00</div>
   </div>
   <button id="pauseBtn" class="icon-btn" aria-label="Pause">&#10074;&#10074;</button>
   <div id="toasts"></div>
@@ -55,7 +55,7 @@
       <span class="chip">&#129689; <b id="mCoins">0</b></span>
       <span class="chip">&#128293; <b id="mStreak">0</b></span>
     </div>
-    <div class="seg" id="matchSeg"><span>Match</span><button data-m="10">10 min</button><button data-m="12">12 min</button></div>
+    <div class="seg" id="diffSeg"><span>Bots</span><button data-d="easy">Easy</button><button data-d="medium">Medium</button><button data-d="hard">Hard</button></div>
     <button id="playBtn" class="big-btn">PLAY SOLO</button>
     <button id="mpBtn" class="big-btn alt">&#128101; MULTIPLAYER</button>
     <div class="row">
@@ -64,8 +64,8 @@
       <button class="icon-btn" id="soundBtn" title="Sound">&#128266;</button>
     </div>
     <p class="how">Loop out of your land and back to claim it. Run through a rival's trail to send them home.
-      Take all their land to knock them out. Most land when the timer ends wins!</p>
-    <p class="keys">Mouse / touch: drag &nbsp;·&nbsp; Keyboard: WASD / arrows &nbsp;·&nbsp; Esc: pause</p>
+      Take all their land to knock them out. First to own 100% of the map wins!</p>
+    <p class="keys">Mouse / touch: drag &nbsp;·&nbsp; Keyboard: WASD / arrows &nbsp;·&nbsp; Space: pause / resume</p>
   </div>
 </div>
 
@@ -94,7 +94,7 @@
     <p class="sub" id="lobbyHint">Share this code. Friends tap MULTIPLAYER &rarr; type it &rarr; JOIN</p>
     <ul id="lobbyPlayers"></ul>
     <div id="hostControls">
-      <div class="seg"><span>Match</span><button data-m="10">10 min</button><button data-m="12">12 min</button></div>
+      <p class="sub" id="lobbyBots">Bots: Medium</p>
       <button id="startMatch" class="big-btn">START MATCH</button>
     </div>
     <p id="lobbyWait" class="sub hidden">Waiting for the host to start&hellip;</p>
@@ -105,6 +105,7 @@
 <div id="pause" class="screen hidden">
   <div class="card">
     <h2>Paused</h2>
+    <p class="keys">Press <b>Space</b> to resume</p>
     <p id="pauseNote" class="sub hidden">Multiplayer match keeps running!</p>
     <button id="resumeBtn" class="big-btn">RESUME</button>
     <button id="quitBtn" class="btn">Quit to menu</button>

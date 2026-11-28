@@ -3,11 +3,11 @@ var TT = globalThis.TT = globalThis.TT || {};
 /** Save data in localStorage. Everything still works if storage is blocked. */
 TT.store = (function () {
   const KEY = 'tileTakeover.v1';
-  const defaults = () => ({ best: 0, coins: 0, streak: 0, lastDay: '', skin: 'sunny', owned: ['sunny'], sound: true, records: [], games: 0, name: '', gender: '', minutes: 12 });
+  const defaults = () => ({ best: 0, coins: 0, streak: 0, lastDay: '', skin: 'sunny', owned: ['sunny'], sound: true, records: [], games: 0, name: '', gender: '', difficulty: 'medium' });
   let data;
   try { data = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY) || '{}')); }
   catch (e) { data = defaults(); }
-  if (![10, 12].includes(data.minutes)) data.minutes = 12;
+  if (!['easy', 'medium', 'hard'].includes(data.difficulty)) data.difficulty = 'medium';
 
   const day = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 

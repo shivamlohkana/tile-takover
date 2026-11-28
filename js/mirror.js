@@ -42,7 +42,7 @@ TT.b64 = {
 /**
  * Client side of a multiplayer match: a read-only copy of the host's game.
  * It has the same shape the renderer and HUD expect (grid, players, fx,
- * human, pct(), timeLeft()...). Positions are smoothed and extrapolated
+ * human, pct()...). Positions are smoothed and extrapolated
  * between the host's 20 updates per second.
  */
 TT.MirrorGame = class MirrorGame {
@@ -59,7 +59,7 @@ TT.MirrorGame = class MirrorGame {
     this.fx = new TT.Effects();
     this.events = [];
     this.time = m.time;
-    this.duration = m.duration;
+    this.botSpeed = m.botSpeed || TT.CONFIG.DIFFICULTY.medium.speed;
     this.over = false;
     this.result = null;
     this.applyMeta(m.players);
@@ -136,7 +136,7 @@ TT.MirrorGame = class MirrorGame {
     for (const p of this.players) {
       if (!p || !p.alive) continue;
       const age = Math.min(0.3, (now - p.recv) / 1000);
-      const sp = p.isHuman ? C.PLAYER_SPEED : C.BOT_SPEED;
+      const sp = p.isHuman ? C.PLAYER_SPEED : this.botSpeed;
       const px = p.sx + p.dx * sp * age, py = p.sy + p.dy * sp * age;
       const k = Math.min(1, dt * 12);
       p.x += (px - p.x) * k; p.y += (py - p.y) * k;
@@ -149,6 +149,5 @@ TT.MirrorGame = class MirrorGame {
   }
 
   pct(p) { return (this.grid.counts[p.id] * 100) / this.grid.size; }
-  timeLeft() { return Math.max(0, this.duration - this.time); }
   drainEvents() { const e = this.events; this.events = []; return e; }
 };

@@ -43,11 +43,8 @@ TT.UI = class UI {
       TT.audio.init(); TT.audio.play('click');
       this.refreshMenu();
     };
-    document.querySelectorAll('.seg button[data-m]').forEach(b => {
-      b.onclick = click(() => {
-        TT.store.data.minutes = +b.dataset.m; TT.store.save(); this.refreshMenu();
-        if (app.mp && app.mp.role === 'host' && app.mode === 'lobby') app.mp.broadcastLobby();
-      });
+    document.querySelectorAll('.seg button[data-d]').forEach(b => {
+      b.onclick = click(() => { TT.store.data.difficulty = b.dataset.d; TT.store.save(); this.refreshMenu(); });
     });
     document.querySelectorAll('.close').forEach(b => {
       b.onclick = click(() => { b.closest('.screen').classList.add('hidden'); this.refreshMenu(); });
@@ -114,7 +111,7 @@ TT.UI = class UI {
     $('mCoins').textContent = d.coins;
     $('mStreak').textContent = d.streak;
     $('soundBtn').innerHTML = d.sound ? '&#128266;' : '&#128263;';
-    document.querySelectorAll('.seg button[data-m]').forEach(b => b.classList.toggle('sel', +b.dataset.m === d.minutes));
+    document.querySelectorAll('.seg button[data-d]').forEach(b => b.classList.toggle('sel', b.dataset.d === d.difficulty));
   }
 
   showMenu() {
@@ -146,7 +143,8 @@ TT.UI = class UI {
     $('roomCode').textContent = info.code;
     $('hostControls').classList.toggle('hidden', !isHost);
     $('lobbyWait').classList.toggle('hidden', isHost);
-    if (!isHost) $('lobbyWait').textContent = `Waiting for the host to start… (${info.minutes} min match)`;
+    $('lobbyBots').textContent = `Bots: ${info.difficulty || 'Medium'} · first to 100% wins`;
+    if (!isHost) $('lobbyWait').textContent = `Waiting for the host to start… (bots: ${info.difficulty || 'Medium'})`;
     $('lobbyHint').textContent = isHost ? 'Share this code. Friends tap MULTIPLAYER → type it → JOIN' : 'You\'re in! Get ready…';
     const n = info.players.length;
     $('lobbyPlayers').innerHTML = info.players.map(p =>
@@ -227,14 +225,13 @@ TT.UI = class UI {
         this.banner(`${ev.pct}% OF THE MAP!`, `+${ev.coins} COINS`);
         A.play('milestone');
         break;
-      case 'timeleft':
-        this.banner(ev.secs === 60 ? '1 MINUTE LEFT!' : '10 SECONDS!', ev.secs === 60 ? 'GRAB ALL YOU CAN' : '');
-        A.play('warn');
+      case 'over': {
+        const name = ev.who ? ev.who.name : ev.winnerName;
+        const iWon = ev.who ? ev.who === h : ev.rank === 1;
+        this.banner(iWon ? 'MAP CONQUERED!' : `${TT.util.esc(name || 'SOMEONE').toUpperCase()} WINS!`, iWon ? 'YOU OWN 100% OF THE MAP' : 'THEY OWN 100% OF THE MAP');
+        A.play(iWon ? 'win' : 'lose');
         break;
-      case 'over':
-        this.banner('TIME UP!', ev.rank ? `YOU FINISHED #${ev.rank}` : '');
-        A.play(ev.rank === 1 ? 'win' : 'ko');
-        break;
+      }
     }
   }
 
@@ -244,13 +241,11 @@ TT.UI = class UI {
     const pct = h.alive ? game.pct(h) : 0;
     $('pct').innerHTML = pct.toFixed(1) + '<small>%</small>';
     $('barFill').style.width = Math.min(100, pct) + '%';
-    const left = game.timeLeft();
-    $('meta').textContent = `${game.kos} KO · ⏱ ${TT.util.fmtTime(Math.ceil(left))}`;
-    $('meta').classList.toggle('hurry', left <= 60);
+    $('meta').textContent = `${game.kos} KO · \u23F1 ${TT.util.fmtTime(game.time)}`;
 
     const dead = !h.alive && !game.over;
     $('respawn').classList.toggle('hidden', !dead);
-    if (dead) $('respawnT').textContent = `Back in ${Math.max(1, Math.ceil(h.respawnTimer))}`;
+    if (dead) $('respawnT').textContent = h.respawnTimer > 0 ? `Back in ${Math.ceil(h.respawnTimer)}` : 'Waiting for free land…';
 
     const trailLen = game.isMirror ? h.trailLen || 0 : h.trail.length;
     const warn = h.alive && trailLen >= TT.CONFIG.HEAD_HOME_TRAIL;
@@ -286,7 +281,8 @@ TT.UI = class UI {
     $('overWait').classList.toggle('hidden', !client);
     $('menuBtn').textContent = mp ? 'Leave room' : 'Menu';
     const medal = ['&#129351;', '&#129352;', '&#129353;'][res.rank - 1] || '';
-    $('overTitle').innerHTML = res.rank === 1 ? 'You won! &#127942;' : 'Match over!';
+    const iWon = res.rank === 1 && res.finalPct >= 99.99;
+    $('overTitle').innerHTML = iWon ? 'You conquered the map! &#127942;' : `${TT.util.esc(res.winner || 'Someone')} wins!`;
     $('overSub').innerHTML = `${medal} You finished <b>#${res.rank}</b> of ${res.total}` + (res.rankCoins ? ` · +${res.rankCoins} coins` : '');
     $('overBadge').classList.toggle('hidden', !newBest);
     $('overStats').innerHTML = [
@@ -329,7 +325,7 @@ TT.UI = class UI {
   renderRecords() {
     const recs = TT.store.data.records;
     this.$('recList').innerHTML = recs.length
-      ? recs.map(r => `<li><b>${(+r.pct).toFixed(1)}%</b> ${r.rank ? '#' + r.rank : ''} ${r.rank === 1 ? '&#127942;' : ''} <small>· ${r.kos} KO · ${TT.util.fmtTime(r.time)} · ${new Date(r.date).toLocaleDateString()}</small></li>`).join('')
+      ? recs.map(r => `<li><b>${(+r.pct).toFixed(1)}%</b> ${r.rank === 1 ? '&#127942;' : ''} <small>${r.mp ? 'online' : (r.diff || '')} · · ${r.kos} KO · ${TT.util.fmtTime(r.time)} · ${new Date(r.date).toLocaleDateString()}</small></li>`).join('')
       : '<li><small>No matches yet. Go play!</small></li>';
   }
 };
