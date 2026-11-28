@@ -113,6 +113,7 @@ docs/WORKFLOW.md        analysis of the reference video + build plan
 ```bash
 npm test                      # capture + headless bot simulation tests
 npm run test:browser          # plays the game in headless Chromium (npm i first)
+npm run test:controls         # keys / mouse / Space work after every way back into a match
 npm run test:mp               # 3 browsers play one room (needs a local peer server, see the test file)
 ```
 

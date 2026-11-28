@@ -26,11 +26,18 @@ var TT = globalThis.TT = globalThis.TT || {};
     },
 
     /** Start showing a match (solo game, host game, or a client mirror). */
+    /** Every match and every return to the menu starts from a clean input state. */
+    resetPause() {
+      this.paused = false;
+      this.overlay = false;   // "pause menu is open" - was left on after Quit, which blocked all controls
+      ui.hide('pause');
+    },
+
     beginMatch(game) {
       TT.store.bumpStreak();
       this.game = game;
       this.mode = 'play';
-      this.paused = false;
+      this.resetPause();
       this.overTimer = 0;
       TT.input.reset();
       TT.input.setEnabled(true);
@@ -42,7 +49,7 @@ var TT = globalThis.TT = globalThis.TT || {};
       if (this.mp) this.mp.close();
       this.game = new TT.Game({ attract: true }); // bots play in the background
       this.mode = 'menu';
-      this.paused = false;
+      this.resetPause();
       TT.input.setEnabled(false);
       renderer.snap(this.game);
       ui.showMenu();
